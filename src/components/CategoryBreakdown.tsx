@@ -2,19 +2,30 @@ import { useMemo } from 'react';
 import { PieChart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
+import { cn } from '@/lib/utils';
 import { getCategoryMeta } from '../domain/categories';
 import { formatCents } from '../domain/currency';
 import { calculateCategoryTotals } from '../domain/settlement';
 import type { CurrencyCode, Expense, ExpenseCategoryId } from '../types';
 import { CategoryIcon } from './ExpenseList';
+import { AnimatedList, AnimatedListItem } from './motion/MotionPrimitives';
 
 const CATEGORY_BAR_CLASS: Record<ExpenseCategoryId, string> = {
-  bait: 'bg-teal-600 dark:bg-teal-400',
-  food: 'bg-amber-500 dark:bg-amber-400',
-  drinks: 'bg-sky-600 dark:bg-sky-400',
-  fuel: 'bg-orange-500 dark:bg-orange-400',
-  gear: 'bg-emerald-600 dark:bg-emerald-400',
-  other: 'bg-slate-500 dark:bg-slate-400',
+  bait: 'bg-category-bait',
+  food: 'bg-category-food',
+  drinks: 'bg-category-drinks',
+  fuel: 'bg-category-fuel',
+  gear: 'bg-category-gear',
+  other: 'bg-category-other',
+};
+
+const CATEGORY_ICON_CLASS: Record<ExpenseCategoryId, string> = {
+  bait: 'bg-category-bait/14 text-category-bait',
+  food: 'bg-category-food/14 text-category-food',
+  drinks: 'bg-category-drinks/14 text-category-drinks',
+  fuel: 'bg-category-fuel/14 text-category-fuel',
+  gear: 'bg-category-gear/14 text-category-gear',
+  other: 'bg-category-other/16 text-category-other',
 };
 
 export interface CategoryBreakdownProps {
@@ -35,7 +46,7 @@ export function CategoryBreakdown({
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <PieChart className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+          <PieChart className="size-4 text-primary" aria-hidden="true" />
           <span>По категориям</span>
         </CardTitle>
       </CardHeader>
@@ -46,7 +57,7 @@ export function CategoryBreakdown({
             Нет данных по категориям — добавьте первую трату.
           </p>
         ) : (
-          <ul className="space-y-3.5">
+          <AnimatedList className="gap-3.5">
             {totals.map((item) => {
               const meta = getCategoryMeta(item.category);
               const roundToWhole = roundSettlements ?? item.amountCents % 100 === 0;
@@ -55,11 +66,16 @@ export function CategoryBreakdown({
               });
 
               return (
-                <li key={item.category} className="space-y-1.5">
+                <AnimatedListItem key={item.category} className="flex flex-col gap-1.5">
                   <div className="flex items-center justify-between gap-2 text-sm">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
-                        <CategoryIcon category={item.category} className="h-4 w-4" />
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={cn(
+                          'inline-flex size-7 shrink-0 items-center justify-center rounded-lg',
+                          CATEGORY_ICON_CLASS[item.category],
+                        )}
+                      >
+                        <CategoryIcon category={item.category} className="size-4" />
                       </span>
                       <span className="truncate font-semibold text-foreground">{meta.label}</span>
                     </div>
@@ -77,10 +93,10 @@ export function CategoryBreakdown({
                     aria-label={`${meta.label}: ${item.percentage}%`}
                     indicatorClassName={CATEGORY_BAR_CLASS[item.category]}
                   />
-                </li>
+                </AnimatedListItem>
               );
             })}
-          </ul>
+          </AnimatedList>
         )}
       </CardContent>
     </Card>

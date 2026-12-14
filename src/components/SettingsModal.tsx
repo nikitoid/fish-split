@@ -1,9 +1,13 @@
 import { useState } from 'react';
 import { Cloud, HardDrive, LogIn, LogOut, Monitor, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { getInitials } from '@/lib/utils';
 import type { AuthUserInfo } from '../sync/authService';
 import type { AppSettings, SyncStatus, ThemeMode } from '../types';
 import { BottomSheet } from './BottomSheet';
@@ -86,13 +90,13 @@ export function SettingsModal({
       title="Настройки"
       description="Формат расчётов, тема оформления и облачная синхронизация"
     >
-      <div className="space-y-5">
-        <section className="space-y-2">
+      <div className="flex flex-col gap-4">
+        <section className="flex flex-col gap-2">
           <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
             Расчёты
           </h3>
-          <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-border bg-muted/50 px-3.5 py-3">
-            <div className="space-y-0.5">
+          <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-2xl border border-border bg-surface-2/60 px-3.5 py-3">
+            <div className="flex flex-col gap-0.5">
               <Label htmlFor="round-settlements-switch" className="cursor-pointer font-semibold">
                 Округлять переводы до целых (без копеек)
               </Label>
@@ -108,44 +112,51 @@ export function SettingsModal({
           </div>
         </section>
 
-        <section className="space-y-2">
+        <Separator />
+
+        <section className="flex flex-col gap-2">
           <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
             Тема оформления
           </h3>
-          <div className="grid grid-cols-3 gap-2">
+          <ToggleGroup
+            type="single"
+            value={settings.theme}
+            onValueChange={(value) => {
+              if (value) {
+                void onUpdateSettings({ theme: value as ThemeMode });
+              }
+            }}
+            aria-label="Тема оформления"
+            className="grid w-full grid-cols-3"
+          >
             {THEME_OPTIONS.map((option) => {
               const Icon = option.icon;
-              const isSelected = settings.theme === option.value;
               return (
-                <Button
+                <ToggleGroupItem
                   key={option.value}
-                  type="button"
-                  variant={isSelected ? 'default' : 'outline'}
-                  onClick={() => void onUpdateSettings({ theme: option.value })}
-                  aria-pressed={isSelected}
-                  className="px-2"
+                  value={option.value}
+                  className="min-w-0 gap-1.5 px-2"
                 >
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <Icon aria-hidden="true" />
                   <span className="truncate">{option.label}</span>
-                </Button>
+                </ToggleGroupItem>
               );
             })}
-          </div>
+          </ToggleGroup>
         </section>
 
-        <section className="space-y-2">
+        <Separator />
+
+        <section className="flex flex-col gap-2">
           <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
             Аккаунт и синхронизация
           </h3>
 
           {!isFirebaseEnabled ? (
-            <div className="space-y-2 rounded-xl border border-border bg-muted/50 p-3.5">
+            <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-2/60 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <HardDrive
-                    className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                    aria-hidden="true"
-                  />
+                  <HardDrive className="size-4 text-primary" aria-hidden="true" />
                   Локальный режим
                 </span>
                 <Badge variant="secondary">Без облака</Badge>
@@ -156,15 +167,22 @@ export function SettingsModal({
               </p>
             </div>
           ) : isGoogleConnected && authUser ? (
-            <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/60 p-3.5 dark:border-teal-800 dark:bg-teal-950/35">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-foreground">
-                    {authUser.displayName ?? 'Профиль Google'}
-                  </p>
-                  {authUser.email ? (
-                    <p className="truncate text-xs text-muted-foreground">{authUser.email}</p>
-                  ) : null}
+            <div className="flex flex-col gap-3 rounded-2xl border border-primary/35 bg-primary/8 p-3.5">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar className="size-9 shrink-0" aria-hidden="true">
+                    <AvatarFallback className="bg-primary/16 text-xs font-bold text-primary">
+                      {getInitials(authUser.displayName ?? authUser.email ?? 'G')}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-foreground">
+                      {authUser.displayName ?? 'Профиль Google'}
+                    </p>
+                    {authUser.email ? (
+                      <p className="truncate text-xs text-muted-foreground">{authUser.email}</p>
+                    ) : null}
+                  </div>
                 </div>
                 <Badge variant="teal" className="shrink-0">
                   Google подключён
@@ -177,18 +195,15 @@ export function SettingsModal({
                 disabled={isAuthBusy}
                 className="w-full"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <LogOut data-icon="inline-start" aria-hidden="true" />
                 <span>{isAuthBusy ? 'Выходим...' : 'Выйти'}</span>
               </Button>
             </div>
           ) : (
-            <div className="space-y-3 rounded-xl border border-border bg-muted/50 p-3.5">
+            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/60 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <Cloud
-                    className="h-4 w-4 text-teal-700 dark:text-teal-400"
-                    aria-hidden="true"
-                  />
+                  <Cloud className="size-4 text-primary" aria-hidden="true" />
                   Анонимный режим
                 </span>
                 <Badge variant="amber">Только это устройство</Badge>
@@ -202,7 +217,7 @@ export function SettingsModal({
                 disabled={isAuthBusy || !isOnline}
                 className="w-full whitespace-normal text-center"
               >
-                <LogIn className="h-4 w-4" aria-hidden="true" />
+                <LogIn data-icon="inline-start" aria-hidden="true" />
                 <span>
                   {isAuthBusy ? 'Подключение...' : 'Войти через Google для переноса истории'}
                 </span>
@@ -217,13 +232,15 @@ export function SettingsModal({
           ) : null}
         </section>
 
-        <footer className="flex items-center justify-between border-t border-border pt-3 text-xs text-muted-foreground">
+        <Separator />
+
+        <footer className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Fish&amp;Split v0.1.0</span>
           <span className="inline-flex items-center gap-1.5">
             {isOnline ? (
-              <Wifi className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+              <Wifi className="size-3.5 text-primary" aria-hidden="true" />
             ) : (
-              <WifiOff className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+              <WifiOff className="size-3.5 text-accent-foreground" aria-hidden="true" />
             )}
             <span>
               {isOnline ? 'В сети' : 'Офлайн'} · {SYNC_LABELS[syncStatus]}

@@ -53,10 +53,12 @@ describe('SettingsModal', () => {
     await user.click(roundSwitch);
     expect(onUpdateSettings).toHaveBeenCalledWith({ roundSettlements: false });
 
-    const systemBtn = screen.getByRole('button', { name: /Системная/i });
-    const darkBtn = screen.getByRole('button', { name: /Тёмная/i });
-    expect(systemBtn).toHaveAttribute('aria-pressed', 'true');
-    expect(darkBtn).toHaveAttribute('aria-pressed', 'false');
+    const systemBtn = screen.getByRole('radio', { name: /Системная/i });
+    const darkBtn = screen.getByRole('radio', { name: /Тёмная/i });
+    expect(systemBtn).toHaveAttribute('aria-checked', 'true');
+    expect(systemBtn).toHaveAttribute('data-state', 'on');
+    expect(darkBtn).toHaveAttribute('aria-checked', 'false');
+    expect(darkBtn).toHaveAttribute('data-state', 'off');
 
     await user.click(darkBtn);
     expect(onUpdateSettings).toHaveBeenCalledWith({ theme: 'dark' });

@@ -36,6 +36,13 @@
   --color-brand: var(--primary);
   --color-brand-hover: oklch(0.57 0.115 182);
   --color-brand-accent: var(--secondary);
+
+  --category-bait: var(--primary);
+  --category-food: oklch(0.68 0.16 75);
+  --category-drinks: oklch(0.56 0.13 232);
+  --category-fuel: oklch(0.62 0.175 42);
+  --category-gear: oklch(0.55 0.135 155);
+  --category-other: oklch(0.54 0.02 240);
 }
 
 .dark {
@@ -70,6 +77,13 @@
   --color-brand: var(--primary);
   --color-brand-hover: oklch(0.76 0.135 180);
   --color-brand-accent: var(--secondary);
+
+  --category-bait: var(--primary);
+  --category-food: oklch(0.78 0.155 80);
+  --category-drinks: oklch(0.72 0.125 228);
+  --category-fuel: oklch(0.74 0.165 46);
+  --category-gear: oklch(0.71 0.14 156);
+  --category-other: oklch(0.66 0.02 250);
 }
 
 @theme inline {
@@ -95,6 +109,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-category-bait: var(--category-bait);
+  --color-category-food: var(--category-food);
+  --color-category-drinks: var(--category-drinks);
+  --color-category-fuel: var(--category-fuel);
+  --color-category-gear: var(--category-gear);
+  --color-category-other: var(--category-other);
   --shadow-elevation-1: var(--elevation-1);
   --shadow-elevation-2: var(--elevation-2);
   --shadow-elevation-3: var(--elevation-3);
