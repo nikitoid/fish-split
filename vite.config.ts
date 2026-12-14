@@ -70,6 +70,11 @@ export default defineConfig({
               priority: 40,
             },
             {
+              name: 'tslib',
+              test: /node_modules[\\/]tslib[\\/]/,
+              priority: 35,
+            },
+            {
               name: 'firebase-firestore',
               test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)/,
               priority: 30,

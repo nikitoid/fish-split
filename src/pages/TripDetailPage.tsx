@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   Calendar,
@@ -18,6 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadJsonFile } from '@/lib/fileTransfer';
+import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import { CategoryBreakdown } from '../components/CategoryBreakdown';
 import { ExpenseList } from '../components/ExpenseList';
 import type { ExpenseSheetSavePayload } from '../components/ExpenseSheet';
@@ -32,7 +33,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useAppActions, useAppData } from '../store/AppContext';
 import type { Expense } from '../types';
 
-const LazyExpenseSheet = lazy(() =>
+const LazyExpenseSheet = lazyWithPreload(() =>
   import('../components/ExpenseSheet').then((m) => ({ default: m.ExpenseSheet })),
 );
 
@@ -90,6 +91,8 @@ export function TripDetailPage() {
   const [activeTab, setActiveTab] = useState('expenses');
 
   const shouldMountExpenseSheet = useMountedOnce(isExpenseSheetOpen);
+
+  useEffect(() => scheduleIdlePreload([() => LazyExpenseSheet.preload()]), []);
 
   const activeParticipants = useMemo(
     () => (activeBundle ? activeBundle.participants.filter((p) => !p.deleted) : []),
@@ -396,7 +399,12 @@ export function TripDetailPage() {
             </TabsContent>
           </Tabs>
 
-          <FloatingActionButton onClick={openCreateExpense}>
+          <FloatingActionButton
+            onClick={openCreateExpense}
+            onPointerDown={() => {
+              void LazyExpenseSheet.preload();
+            }}
+          >
             <Plus aria-hidden="true" />
             <span>Добавить трату</span>
           </FloatingActionButton>

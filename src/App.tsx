@@ -1,9 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Toaster } from '@/components/ui/sonner';
+import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import { Header } from './components/Header';
 import { ScreenTransition } from './components/motion/MotionPrimitives';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
@@ -15,13 +16,13 @@ import {
   useSyncState,
 } from './store/AppContext';
 
-const LazyTripDetailPage = lazy(() =>
+const LazyTripDetailPage = lazyWithPreload(() =>
   import('./pages/TripDetailPage').then((m) => ({ default: m.TripDetailPage })),
 );
-const LazySettingsModal = lazy(() =>
+const LazySettingsModal = lazyWithPreload(() =>
   import('./components/SettingsModal').then((m) => ({ default: m.SettingsModal })),
 );
-const LazyJoinTripSheet = lazy(() =>
+const LazyJoinTripSheet = lazyWithPreload(() =>
   import('./components/JoinTripSheet').then((m) => ({ default: m.JoinTripSheet })),
 );
 
@@ -67,11 +68,13 @@ function ConnectedHeader({
   showBack,
   onBack,
   onOpenSettings,
+  onPreloadSettings,
 }: {
   title: string;
   showBack: boolean;
   onBack: () => void;
   onOpenSettings: () => void;
+  onPreloadSettings: () => void;
 }) {
   const { syncStatus, pendingCount } = useSyncState();
   const { syncNow } = useAppActions();
@@ -85,6 +88,7 @@ function ConnectedHeader({
       pendingCount={pendingCount}
       onSyncClick={() => void syncNow()}
       onOpenSettings={onOpenSettings}
+      onPreloadSettings={onPreloadSettings}
     />
   );
 }
@@ -214,6 +218,19 @@ function AppShell() {
     setIsSettingsOpen(true);
   }, []);
 
+  const handlePreloadSettings = useCallback(() => {
+    void LazySettingsModal.preload();
+  }, []);
+
+  useEffect(
+    () =>
+      scheduleIdlePreload([
+        () => LazySettingsModal.preload(),
+        () => LazyTripDetailPage.preload(),
+      ]),
+    [],
+  );
+
   const handleCloseSettings = useCallback(() => {
     setIsSettingsOpen(false);
   }, []);
@@ -231,6 +248,7 @@ function AppShell() {
           showBack={isTripOpen}
           onBack={handleBack}
           onOpenSettings={handleOpenSettings}
+          onPreloadSettings={handlePreloadSettings}
         />
 
         <div className="mx-auto max-w-5xl px-3 sm:px-4">

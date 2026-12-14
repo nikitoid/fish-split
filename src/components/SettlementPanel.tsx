@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
+import { memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, CheckCircle2, Share2, Users } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { cn, getInitials } from '@/lib/utils';
+import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import { formatCents } from '../domain/currency';
 import {
   calculateOptimalTransfers,
@@ -16,7 +17,7 @@ import {
 import type { TogglePaymentInput } from '../store/AppContext';
 import type { TripBundle } from '../types';
 
-const LazyShareSummarySheet = lazy(() =>
+const LazyShareSummarySheet = lazyWithPreload(() =>
   import('./ShareSummarySheet').then((m) => ({ default: m.ShareSummarySheet })),
 );
 
@@ -46,6 +47,8 @@ export const SettlementPanel = memo(function SettlementPanel({
 }: SettlementPanelProps) {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const shouldMountShare = useMountedOnce(isShareOpen);
+
+  useEffect(() => scheduleIdlePreload([() => LazyShareSummarySheet.preload()]), []);
 
   const nameById = useMemo(
     () =>
@@ -196,6 +199,9 @@ export const SettlementPanel = memo(function SettlementPanel({
             type="button"
             variant="outline"
             onClick={() => setIsShareOpen(true)}
+            onPointerDown={() => {
+              void LazyShareSummarySheet.preload();
+            }}
             className="w-full"
           >
             <Share2 data-icon="inline-start" aria-hidden="true" />

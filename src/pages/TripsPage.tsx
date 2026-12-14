@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronDown,
@@ -19,6 +19,7 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import {
   AnimatedCollapse,
   AnimatedList,
@@ -29,10 +30,10 @@ import { formatCents } from '../domain/currency';
 import { useAppActions, useAppData, useSyncState } from '../store/AppContext';
 import type { Trip } from '../types';
 
-const LazyCreateTripSheet = lazy(() =>
+const LazyCreateTripSheet = lazyWithPreload(() =>
   import('../components/CreateTripSheet').then((m) => ({ default: m.CreateTripSheet })),
 );
-const LazyJoinTripSheet = lazy(() =>
+const LazyJoinTripSheet = lazyWithPreload(() =>
   import('../components/JoinTripSheet').then((m) => ({ default: m.JoinTripSheet })),
 );
 
@@ -109,6 +110,15 @@ export function TripsPage() {
 
   const shouldMountCreate = useMountedOnce(isCreateOpen);
   const shouldMountJoin = useMountedOnce(isJoinOpen);
+
+  useEffect(
+    () =>
+      scheduleIdlePreload([
+        () => LazyCreateTripSheet.preload(),
+        () => LazyJoinTripSheet.preload(),
+      ]),
+    [],
+  );
 
   const activeTrips = useMemo(
     () => trips.filter((trip) => trip.status === 'active'),
@@ -234,6 +244,9 @@ export function TripsPage() {
           variant="outline"
           size="sm"
           onClick={() => setIsJoinOpen(true)}
+          onPointerDown={() => {
+            void LazyJoinTripSheet.preload();
+          }}
           className="shrink-0"
         >
           <Link2 className="text-accent-foreground" data-icon="inline-start" aria-hidden="true" />
@@ -283,6 +296,9 @@ export function TripsPage() {
           <Button
             type="button"
             onClick={() => setIsCreateOpen(true)}
+            onPointerDown={() => {
+              void LazyCreateTripSheet.preload();
+            }}
             className="mt-5 px-5"
           >
             <Plus data-icon="inline-start" aria-hidden="true" />
@@ -338,7 +354,12 @@ export function TripsPage() {
         </div>
       )}
 
-      <FloatingActionButton onClick={() => setIsCreateOpen(true)}>
+      <FloatingActionButton
+        onClick={() => setIsCreateOpen(true)}
+        onPointerDown={() => {
+          void LazyCreateTripSheet.preload();
+        }}
+      >
         <Plus aria-hidden="true" />
         <span>Новая вылазка</span>
       </FloatingActionButton>

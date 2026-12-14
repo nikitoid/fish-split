@@ -12,6 +12,7 @@ export interface HeaderProps {
   pendingCount: number;
   onSyncClick?: () => void;
   onOpenSettings: () => void;
+  onPreloadSettings?: () => void;
 }
 
 /** Top sticky navigation bar with brand/back navigation, sync status badge, and settings trigger. */
@@ -23,6 +24,7 @@ export function Header({
   pendingCount,
   onSyncClick,
   onOpenSettings,
+  onPreloadSettings,
 }: HeaderProps) {
   const headingText = title?.trim() || 'Fish&Split';
 
@@ -75,6 +77,8 @@ export function Header({
             variant="secondary"
             size="icon"
             onClick={onOpenSettings}
+            onPointerDown={onPreloadSettings}
+            onFocus={onPreloadSettings}
             aria-label="Настройки"
           >
             <Settings className="size-5" aria-hidden="true" />
