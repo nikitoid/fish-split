@@ -136,34 +136,8 @@ function ConnectedSettingsModal({
   pwa?: PwaSettingsProps;
 }) {
   const { settings, trips } = useAppData();
-  const { isFirebaseEnabled, authUser, isOnline, syncStatus } = useSyncState();
-  const {
-    updateSettings,
-    exportAllData,
-    importBackupJson,
-    signInGoogle,
-    signOut,
-  } = useAppActions();
-
-  const handleSignInGoogle = useCallback(async () => {
-    try {
-      await signInGoogle();
-      toast.success('Google-аккаунт подключён');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось войти через Google');
-      throw error;
-    }
-  }, [signInGoogle]);
-
-  const handleSignOut = useCallback(async () => {
-    try {
-      await signOut();
-      toast.success('Вы вышли из Google-аккаунта');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
-      throw error;
-    }
-  }, [signOut]);
+  const { isFirebaseEnabled, isOnline, syncStatus } = useSyncState();
+  const { updateSettings, exportAllData, importBackupJson } = useAppActions();
 
   return (
     <Suspense fallback={null}>
@@ -173,11 +147,8 @@ function ConnectedSettingsModal({
         settings={settings}
         onUpdateSettings={updateSettings}
         isFirebaseEnabled={isFirebaseEnabled}
-        authUser={authUser}
         isOnline={isOnline}
         syncStatus={syncStatus}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOut={handleSignOut}
         tripsCount={trips.length}
         onExportAll={exportAllData}
         onImportBackup={importBackupJson}

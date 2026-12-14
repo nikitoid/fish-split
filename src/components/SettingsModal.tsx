@@ -3,8 +3,6 @@ import {
   Cloud,
   Download,
   HardDrive,
-  LogIn,
-  LogOut,
   Monitor,
   Moon,
   RefreshCw,
@@ -15,7 +13,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -23,9 +20,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { downloadJsonFile } from '@/lib/fileTransfer';
-import { getInitials } from '@/lib/utils';
 import { formatImportSuccessMessage, type ImportBackupResult } from '../storage/backup';
-import type { AuthUserInfo } from '../sync/authService';
 import type { AppSettings, SyncStatus, ThemeMode } from '../types';
 import { BottomSheet } from './BottomSheet';
 
@@ -61,66 +56,32 @@ export interface SettingsModalProps {
   settings: AppSettings;
   onUpdateSettings: (partial: Partial<AppSettings>) => Promise<void> | void;
   isFirebaseEnabled: boolean;
-  authUser: AuthUserInfo | null;
   isOnline: boolean;
   syncStatus: SyncStatus;
-  onSignInGoogle: () => Promise<unknown> | void;
-  onSignOut: () => Promise<unknown> | void;
   tripsCount: number;
   onExportAll: () => Promise<{ filename: string; json: string; tripCount: number }>;
   onImportBackup: (rawText: string) => Promise<ImportBackupResult>;
   pwa?: PwaSettingsProps;
 }
 
-/** Application settings sheet/dialog: settlement rounding, theme switcher, backup, and cloud account controls. */
+/** Application settings sheet/dialog: settlement rounding, theme switcher, backup, and sync status. */
 export function SettingsModal({
   isOpen,
   onClose,
   settings,
   onUpdateSettings,
   isFirebaseEnabled,
-  authUser,
   isOnline,
   syncStatus,
-  onSignInGoogle,
-  onSignOut,
   tripsCount,
   onExportAll,
   onImportBackup,
   pwa,
 }: SettingsModalProps) {
-  const [isAuthBusy, setIsAuthBusy] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
   const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
   const [isPwaBusy, setIsPwaBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-
-  const handleSignIn = async () => {
-    setAuthError(null);
-    setIsAuthBusy(true);
-    try {
-      await onSignInGoogle();
-    } catch (error) {
-      setAuthError(
-        error instanceof Error ? error.message : 'Не удалось войти через Google',
-      );
-    } finally {
-      setIsAuthBusy(false);
-    }
-  };
-
-  const handleSignOut = async () => {
-    setAuthError(null);
-    setIsAuthBusy(true);
-    try {
-      await onSignOut();
-    } catch (error) {
-      setAuthError(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
-    } finally {
-      setIsAuthBusy(false);
-    }
-  };
 
   const handleExportAll = async () => {
     if (tripsCount === 0) {
@@ -166,8 +127,6 @@ export function SettingsModal({
       setIsBackupBusy(false);
     }
   };
-
-  const isGoogleConnected = Boolean(isFirebaseEnabled && authUser && !authUser.isAnonymous);
 
   return (
     <BottomSheet
@@ -235,7 +194,7 @@ export function SettingsModal({
 
         <section className="flex flex-col gap-2">
           <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
-            Аккаунт и синхронизация
+            Синхронизация
           </h3>
 
           {!isFirebaseEnabled ? (
@@ -252,70 +211,21 @@ export function SettingsModal({
                 устройстве и работают офлайн.
               </p>
             </div>
-          ) : isGoogleConnected && authUser ? (
-            <div className="flex flex-col gap-3 rounded-2xl border border-primary/35 bg-primary/8 p-3.5">
-              <div className="flex items-center justify-between gap-2.5">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Avatar className="size-9 shrink-0" aria-hidden="true">
-                    <AvatarFallback className="bg-primary/16 text-xs font-bold text-primary">
-                      {getInitials(authUser.displayName ?? authUser.email ?? 'G')}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-foreground">
-                      {authUser.displayName ?? 'Профиль Google'}
-                    </p>
-                    {authUser.email ? (
-                      <p className="truncate text-xs text-muted-foreground">{authUser.email}</p>
-                    ) : null}
-                  </div>
-                </div>
-                <Badge variant="teal" className="shrink-0">
-                  Google подключён
-                </Badge>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void handleSignOut()}
-                disabled={isAuthBusy}
-                className="w-full"
-              >
-                <LogOut data-icon="inline-start" aria-hidden="true" />
-                <span>{isAuthBusy ? 'Выходим...' : 'Выйти'}</span>
-              </Button>
-            </div>
           ) : (
-            <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/60 p-3.5">
+            <div className="flex flex-col gap-2 rounded-2xl border border-border bg-surface-2/60 p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
                   <Cloud className="size-4 text-primary" aria-hidden="true" />
-                  Анонимный режим
+                  Облачная синхронизация
                 </span>
-                <Badge variant="amber">Только это устройство</Badge>
+                <Badge variant="teal">Активна</Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Привяжите Google-аккаунт, чтобы перенести историю вылазок между телефоном и ПК.
+                Вылазки синхронизируются с облаком и доступны по коду приглашения. Для переноса
+                истории на другое устройство используйте резервную копию ниже.
               </p>
-              <Button
-                type="button"
-                onClick={() => void handleSignIn()}
-                disabled={isAuthBusy || !isOnline}
-                className="w-full whitespace-normal text-center"
-              >
-                <LogIn data-icon="inline-start" aria-hidden="true" />
-                <span>
-                  {isAuthBusy ? 'Подключение...' : 'Войти через Google для переноса истории'}
-                </span>
-              </Button>
             </div>
           )}
-
-          {authError ? (
-            <p role="alert" className="text-xs font-medium text-destructive">
-              {authError}
-            </p>
-          ) : null}
         </section>
 
         <Separator />

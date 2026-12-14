@@ -60,11 +60,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={onUpdateSettings}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
       />,
     );
@@ -95,11 +92,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
       />,
     );
@@ -111,10 +105,7 @@ describe('SettingsModal', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('показывает анонимный статус и кнопку входа через Google при настроенном Firebase', async () => {
-    const user = userEvent.setup();
-    const onSignInGoogle = vi.fn().mockResolvedValue(undefined);
-
+  it('показывает статус облачной синхронизации при настроенном Firebase без входа через Google', () => {
     render(
       <SettingsModal
         isOpen={true}
@@ -122,58 +113,18 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={true}
-        authUser={{
-          uid: 'anon-1',
-          isAnonymous: true,
-          displayName: null,
-          email: null,
-        }}
         isOnline={true}
         syncStatus="synced"
-        onSignInGoogle={onSignInGoogle}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
       />,
     );
 
-    expect(screen.getByText(/Анонимный режим/i)).toBeInTheDocument();
-    const signInBtn = screen.getByRole('button', {
-      name: /Войти через Google для переноса истории/i,
-    });
-    await user.click(signInBtn);
-    expect(onSignInGoogle).toHaveBeenCalledTimes(1);
-  });
-
-  it('показывает профиль Google и кнопку «Выйти» для авторизованного пользователя', async () => {
-    const user = userEvent.setup();
-    const onSignOut = vi.fn().mockResolvedValue(undefined);
-
-    render(
-      <SettingsModal
-        isOpen={true}
-        onClose={vi.fn()}
-        settings={DEFAULT_SETTINGS}
-        onUpdateSettings={vi.fn()}
-        isFirebaseEnabled={true}
-        authUser={{
-          uid: 'google-1',
-          isAnonymous: false,
-          displayName: 'Иван Рыбаков',
-          email: 'ivan@example.com',
-        }}
-        isOnline={true}
-        syncStatus="synced"
-        onSignInGoogle={vi.fn()}
-        onSignOut={onSignOut}
-        {...DEFAULT_BACKUP_PROPS}
-      />,
-    );
-
-    expect(screen.getByText('Иван Рыбаков')).toBeInTheDocument();
-    expect(screen.getByText('ivan@example.com')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: /Выйти/i }));
-    expect(onSignOut).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Облачная синхронизация')).toBeInTheDocument();
+    expect(screen.getByText('Активна')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Войти через Google/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Выйти/i })).not.toBeInTheDocument();
   });
 
   it('экспортирует все вылазки и импортирует JSON-файл в разделе резервного копирования', async () => {
@@ -200,11 +151,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         tripsCount={2}
         onExportAll={onExportAll}
         onImportBackup={onImportBackup}
@@ -243,11 +191,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
         pwa={{
           isInstalled: false,
@@ -279,11 +224,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
         pwa={{
           isInstalled: false,
@@ -314,11 +256,8 @@ describe('SettingsModal', () => {
         settings={DEFAULT_SETTINGS}
         onUpdateSettings={vi.fn()}
         isFirebaseEnabled={false}
-        authUser={null}
         isOnline={true}
         syncStatus="local"
-        onSignInGoogle={vi.fn()}
-        onSignOut={vi.fn()}
         {...DEFAULT_BACKUP_PROPS}
         pwa={{
           isInstalled: true,
