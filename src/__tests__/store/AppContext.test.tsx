@@ -1,0 +1,371 @@
+import { act, render, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetDB } from '../../storage/db';
+import { recordFriends } from '../../storage/friendsBook';
+import {
+  getAppSettings,
+  getExpense,
+  getParticipant,
+  getPaymentsByTrip,
+  getTrip,
+  getTripBundle,
+  saveAppSettings,
+  saveParticipant,
+  saveTrip,
+} from '../../storage/localStore';
+import { getPendingOutbox } from '../../storage/outbox';
+import { AppProvider, useApp, type AppContextValue } from '../../store/AppContext';
+import { resetFirebaseServicesForTests } from '../../sync/firebaseConfig';
+import type { Participant, Trip } from '../../types';
+
+function renderWithAppProvider() {
+  let latestContext: AppContextValue | null = null;
+
+  function Harness() {
+    latestContext = useApp();
+    return (
+      <div data-testid="app-state">
+        {latestContext.isLoading ? 'loading' : 'ready'}
+      </div>
+    );
+  }
+
+  const rendered = render(
+    <AppProvider>
+      <Harness />
+    </AppProvider>,
+  );
+
+  function getCtx(): AppContextValue {
+    if (!latestContext) {
+      throw new Error('AppContext is not initialized');
+    }
+    return latestContext;
+  }
+
+  return {
+    ...rendered,
+    getCtx,
+    waitUntilReady: async () => {
+      await waitFor(() => {
+        expect(getCtx().isLoading).toBe(false);
+      });
+    },
+  };
+}
+
+describe('AppContext', () => {
+  beforeEach(async () => {
+    await resetDB();
+    resetFirebaseServicesForTests();
+    document.documentElement.classList.remove('dark');
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      writable: true,
+      value: true,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('hydrates trips, settings, and friend suggestions from localStore on startup', async () => {
+    const existingTrip: Trip = {
+      id: 'trip-1',
+      title: 'Озеро Селигер',
+      date: '2026-06-15',
+      currency: 'RUB',
+      status: 'active',
+      joinCode: 'AB12CD',
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+    const participant: Participant = {
+      id: 'p-1',
+      tripId: 'trip-1',
+      name: 'Иван',
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+
+    await saveTrip(existingTrip);
+    await saveParticipant(participant);
+    await saveAppSettings({ roundSettlements: false, theme: 'dark' });
+    await recordFriends(['Иван', 'Пётр'], 2000);
+
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    expect(getCtx().trips).toHaveLength(1);
+    expect(getCtx().trips[0].title).toBe('Озеро Селигер');
+    expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
+    expect(getCtx().friendSuggestions.map((item) => item.name)).toEqual(['Иван', 'Пётр']);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+
+  it('creates trip optimistically in local mode, writes to localStore, outbox, and friendsBook', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    let createdTripId = '';
+    await act(async () => {
+      const trip = await getCtx().createTrip({
+        title: 'Выезд на Волгу',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+      createdTripId = trip.id;
+    });
+
+    const ctx = getCtx();
+    expect(ctx.syncStatus).toBe('local');
+    expect(ctx.activeTripId).toBe(createdTripId);
+    expect(ctx.trips).toHaveLength(1);
+    expect(ctx.trips[0].title).toBe('Выезд на Волгу');
+    expect(ctx.trips[0].joinCode).toMatch(/^[A-Z0-9]{6}$/);
+    expect(ctx.activeBundle?.participants.map((p) => p.name)).toEqual(['Иван', 'Пётр']);
+    expect(ctx.friendSuggestions.map((f) => f.name)).toEqual(['Иван', 'Пётр']);
+
+    const storedBundle = await getTripBundle(createdTripId);
+    expect(storedBundle?.trip.title).toBe('Выезд на Волгу');
+    expect(storedBundle?.participants).toHaveLength(2);
+
+    const outbox = await getPendingOutbox();
+    expect(outbox).toHaveLength(3);
+    expect(outbox.filter((op) => op.entityType === 'trip' && op.action === 'upsert')).toHaveLength(1);
+    expect(outbox.filter((op) => op.entityType === 'participant' && op.action === 'upsert')).toHaveLength(2);
+    expect(ctx.pendingCount).toBe(3);
+  });
+
+  it('optimistically adds, updates, and soft-deletes expenses and resolves empty comment to category label', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    await act(async () => {
+      await getCtx().createTrip({
+        title: 'Дон',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+    });
+
+    const participants = getCtx().activeBundle!.participants;
+    const ivan = participants[0];
+    const petr = participants[1];
+
+    let expenseId = '';
+    await act(async () => {
+      const expense = await getCtx().addExpense({
+        amountCents: 150000,
+        payerId: ivan.id,
+        participantIds: [ivan.id, petr.id],
+        category: 'drinks',
+        comment: '   ',
+      });
+      expenseId = expense.id;
+    });
+
+    expect(getCtx().activeBundle?.expenses).toHaveLength(1);
+    expect(getCtx().activeBundle?.expenses[0].comment).toBe('Пиво и напитки');
+
+    await act(async () => {
+      await getCtx().updateExpense({
+        id: expenseId,
+        amountCents: 200000,
+        payerId: petr.id,
+        participantIds: [petr.id],
+        category: 'food',
+        comment: '',
+      });
+    });
+
+    const updated = getCtx().activeBundle?.expenses[0];
+    expect(updated?.amountCents).toBe(200000);
+    expect(updated?.payerId).toBe(petr.id);
+    expect(updated?.participantIds).toEqual([petr.id]);
+    expect(updated?.comment).toBe('Еда и шашлык');
+
+    const storedAfterUpdate = await getExpense(expenseId);
+    expect(storedAfterUpdate?.amountCents).toBe(200000);
+
+    await act(async () => {
+      await getCtx().deleteExpense(expenseId);
+    });
+
+    expect(getCtx().activeBundle?.expenses).toHaveLength(0);
+    const storedDeleted = await getExpense(expenseId);
+    expect(storedDeleted?.deleted).toBe(true);
+
+    const outbox = await getPendingOutbox();
+    const expenseOps = outbox.filter((op) => op.entityType === 'expense' && op.entityId === expenseId);
+    expect(expenseOps).toHaveLength(1);
+    expect(expenseOps[0].action).toBe('delete');
+  });
+
+  it('protects participants involved in expenses and the last remaining participant from removal', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    await act(async () => {
+      await getCtx().createTrip({
+        title: 'Рыбинка',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+    });
+
+    await act(async () => {
+      await getCtx().addParticipant('Сергей');
+    });
+
+    expect(getCtx().activeBundle?.participants.map((p) => p.name)).toEqual([
+      'Иван',
+      'Пётр',
+      'Сергей',
+    ]);
+    expect(getCtx().friendSuggestions.some((f) => f.name === 'Сергей')).toBe(true);
+
+    const [ivan, petr, sergey] = getCtx().activeBundle!.participants;
+
+    await act(async () => {
+      await getCtx().addExpense({
+        amountCents: 50000,
+        payerId: ivan.id,
+        participantIds: [ivan.id, petr.id],
+        category: 'bait',
+        comment: 'Мотыль',
+      });
+    });
+
+    await expect(
+      act(async () => {
+        await getCtx().removeParticipant(ivan.id);
+      }),
+    ).rejects.toThrow();
+
+    await expect(
+      act(async () => {
+        await getCtx().removeParticipant(petr.id);
+      }),
+    ).rejects.toThrow();
+
+    await act(async () => {
+      await getCtx().removeParticipant(sergey.id);
+    });
+
+    expect(getCtx().activeBundle?.participants.map((p) => p.name)).toEqual(['Иван', 'Пётр']);
+    const deletedSergey = await getParticipant(sergey.id);
+    expect(deletedSergey?.deleted).toBe(true);
+
+    const expenseId = getCtx().activeBundle!.expenses[0].id;
+    await act(async () => {
+      await getCtx().deleteExpense(expenseId);
+    });
+
+    await act(async () => {
+      await getCtx().removeParticipant(petr.id);
+    });
+
+    await expect(
+      act(async () => {
+        await getCtx().removeParticipant(ivan.id);
+      }),
+    ).rejects.toThrow();
+  });
+
+  it('toggles payment status optimistically and persists to localStore and outbox', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    let tripId = '';
+    await act(async () => {
+      const trip = await getCtx().createTrip({
+        title: 'Кама',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+      tripId = trip.id;
+    });
+
+    const [ivan, petr] = getCtx().activeBundle!.participants;
+
+    await act(async () => {
+      await getCtx().togglePaymentStatus({
+        fromId: petr.id,
+        toId: ivan.id,
+        amountCents: 25000,
+      });
+    });
+
+    expect(getCtx().activeBundle?.payments).toHaveLength(1);
+    expect(getCtx().activeBundle?.payments[0].paid).toBe(true);
+    expect(getCtx().activeBundle?.payments[0].amountCents).toBe(25000);
+
+    let storedPayments = await getPaymentsByTrip(tripId);
+    expect(storedPayments).toHaveLength(1);
+    expect(storedPayments[0].paid).toBe(true);
+
+    await act(async () => {
+      await getCtx().togglePaymentStatus({
+        fromId: petr.id,
+        toId: ivan.id,
+        amountCents: 25000,
+      });
+    });
+
+    expect(getCtx().activeBundle?.payments[0].paid).toBe(false);
+    storedPayments = await getPaymentsByTrip(tripId);
+    expect(storedPayments[0].paid).toBe(false);
+
+    const outbox = await getPendingOutbox();
+    expect(outbox.some((op) => op.entityType === 'payment' && op.action === 'upsert')).toBe(true);
+  });
+
+  it('updates settings immediately, applies theme class, and updates trip status / deletes trip', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    await act(async () => {
+      await getCtx().updateSettings({ roundSettlements: false, theme: 'dark' });
+    });
+
+    expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(await getAppSettings()).toEqual({ roundSettlements: false, theme: 'dark' });
+
+    await act(async () => {
+      await getCtx().updateSettings({ theme: 'light' });
+    });
+
+    expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'light' });
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    let tripId = '';
+    await act(async () => {
+      const trip = await getCtx().createTrip({
+        title: 'Ахтуба',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+      tripId = trip.id;
+    });
+
+    await act(async () => {
+      await getCtx().updateTripStatus(tripId, 'completed');
+    });
+
+    expect(getCtx().trips[0].status).toBe('completed');
+    expect(getCtx().activeBundle?.trip.status).toBe('completed');
+    expect((await getTrip(tripId))?.status).toBe('completed');
+
+    await act(async () => {
+      await getCtx().deleteTrip(tripId);
+    });
+
+    expect(getCtx().trips).toHaveLength(0);
+    expect(getCtx().activeTripId).toBeNull();
+    expect(getCtx().activeBundle).toBeNull();
+    expect((await getTrip(tripId))?.deleted).toBe(true);
+
+    const outbox = await getPendingOutbox();
+    expect(outbox.some((op) => op.entityType === 'trip' && op.entityId === tripId && op.action === 'delete')).toBe(true);
+  });
+});
