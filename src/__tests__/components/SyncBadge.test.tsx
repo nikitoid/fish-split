@@ -61,4 +61,23 @@ describe('SyncBadge', () => {
     await user.click(syncingBtn);
     expect(onSyncClick).toHaveBeenCalledTimes(3);
   });
+
+  it('в компактном мобильном режиме скрывает подпись на мобилке и показывает счётчик для pending', () => {
+    const { rerender } = render(<SyncBadge status="local" compactOnMobile />);
+    const localBtn = screen.getByRole('button', { name: 'Статус синхронизации: Локально' });
+    expect(localBtn).toHaveClass('size-11', 'sm:w-auto');
+
+    const localLabel = screen.getByText('Локально');
+    expect(localLabel).toHaveClass('sr-only', 'sm:not-sr-only');
+
+    rerender(<SyncBadge status="pending" pendingCount={3} compactOnMobile />);
+    expect(
+      screen.getByRole('button', { name: 'Статус синхронизации: Ждёт сети (3)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ждёт сети (3)')).toHaveClass('sr-only', 'sm:not-sr-only');
+    expect(screen.getByText('3')).toHaveClass('sm:hidden');
+
+    rerender(<SyncBadge status="pending" pendingCount={12} compactOnMobile />);
+    expect(screen.getByText('9+')).toHaveClass('sm:hidden');
+  });
 });

@@ -1,5 +1,6 @@
 import { ArrowLeft, Fish, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 import type { SyncStatus } from '../types';
 import { SyncBadge } from './SyncBadge';
 
@@ -28,7 +29,7 @@ export function Header({
   return (
     <header className="sticky top-0 z-30 border-b border-border/80 bg-surface-1/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
           {showBack && onBack ? (
             <Button
               type="button"
@@ -46,7 +47,13 @@ export function Header({
             </div>
           )}
 
-          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
+          <h1
+            title={headingText}
+            className={cn(
+              'min-w-0 truncate font-bold tracking-tight text-foreground sm:text-xl',
+              showBack ? 'text-base' : 'text-lg',
+            )}
+          >
             {headingText}
           </h1>
         </div>
@@ -56,6 +63,7 @@ export function Header({
             status={syncStatus}
             pendingCount={pendingCount}
             onSyncClick={onSyncClick}
+            compactOnMobile={showBack}
           />
           <Button
             type="button"
