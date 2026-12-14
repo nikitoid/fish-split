@@ -1,13 +1,11 @@
 import { useState } from 'react';
-import { ArrowLeft, Users } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Toaster } from '@/components/ui/sonner';
 import { Switch } from '@/components/ui/switch';
 import { BottomSheet } from './components/BottomSheet';
 import { Header } from './components/Header';
+import { TripDetailPage } from './pages/TripDetailPage';
 import { TripsPage } from './pages/TripsPage';
 import { AppProvider, useApp } from './store/AppContext';
 import type { ThemeMode } from './types';
@@ -47,44 +45,7 @@ function AppShell() {
       />
 
       <main className="mx-auto max-w-5xl px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
-        {isTripOpen && activeBundle ? (
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-              <div>
-                <p className="text-xs font-semibold tracking-wide text-teal-700 uppercase dark:text-teal-400">
-                  Вылазка открыта
-                </p>
-                <CardTitle className="mt-0.5 text-xl">
-                  {activeBundle.trip.title}
-                </CardTitle>
-              </div>
-              <Badge variant="amber" className="rounded-lg px-2.5 py-1 font-mono">
-                Код: {activeBundle.trip.joinCode}
-              </Badge>
-            </CardHeader>
-
-            <CardContent className="space-y-4">
-              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                <Users className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-                <span>
-                  Участники:{' '}
-                  {activeBundle.participants.map((p) => p.name).join(', ') || 'пока не добавлены'}
-                </span>
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => void selectTrip(null)}
-              >
-                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                <span>Ко всем поездкам</span>
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <TripsPage />
-        )}
+        {isTripOpen && activeBundle ? <TripDetailPage /> : <TripsPage />}
       </main>
 
       <BottomSheet
