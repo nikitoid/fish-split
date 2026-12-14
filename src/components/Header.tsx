@@ -1,4 +1,5 @@
 import { ArrowLeft, Fish, Settings } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import type { SyncStatus } from '../types';
 import { SyncBadge } from './SyncBadge';
 
@@ -25,25 +26,27 @@ export function Header({
   const headingText = title?.trim() || 'Fish&Split';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm pt-[env(safe-area-inset-top)] dark:border-slate-800 dark:bg-slate-900/95">
+    <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {showBack && onBack ? (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               onClick={onBack}
               aria-label="Назад к списку поездок"
-              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="shrink-0 bg-muted/60"
             >
               <ArrowLeft className="h-5 w-5" aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-amber-400">
               <Fish className="h-6 w-6" aria-hidden="true" />
             </div>
           )}
 
-          <h1 className="truncate text-lg font-bold tracking-tight text-slate-900 sm:text-xl dark:text-slate-50">
+          <h1 className="truncate text-lg font-bold tracking-tight text-foreground sm:text-xl">
             {headingText}
           </h1>
         </div>
@@ -54,14 +57,15 @@ export function Header({
             pendingCount={pendingCount}
             onSyncClick={onSyncClick}
           />
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon"
             onClick={onOpenSettings}
             aria-label="Настройки"
-            className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <Settings className="h-5 w-5" aria-hidden="true" />
-          </button>
+          </Button>
         </div>
       </div>
     </header>

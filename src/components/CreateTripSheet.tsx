@@ -1,5 +1,9 @@
 import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Plus, UserPlus, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { CURRENCY_LIST } from '../domain/currency';
 import type { CreateTripInput } from '../store/AppContext';
 import type { CurrencyCode, FriendSuggestion, Trip } from '../types';
@@ -141,14 +145,9 @@ export function CreateTripSheet({
       description="Укажите название, валюту и компанию рыбаков"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor={titleId}
-            className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
-          >
-            Название поездки
-          </label>
-          <input
+        <div className="space-y-1.5">
+          <Label htmlFor={titleId}>Название поездки</Label>
+          <Input
             id={titleId}
             type="text"
             value={title}
@@ -157,39 +156,27 @@ export function CreateTripSheet({
               if (error) setError(null);
             }}
             placeholder="Например, Выезд на Волгу"
-            className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
           />
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label
-              htmlFor={dateId}
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Дата
-            </label>
-            <input
+          <div className="space-y-1.5">
+            <Label htmlFor={dateId}>Дата</Label>
+            <Input
               id={dateId}
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-teal-400"
             />
           </div>
 
-          <div>
-            <label
-              htmlFor={currencyId}
-              className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
-            >
-              Валюта
-            </label>
+          <div className="space-y-1.5">
+            <Label htmlFor={currencyId}>Валюта</Label>
             <select
               id={currencyId}
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-teal-400"
+              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 py-2.5 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 dark:bg-slate-800"
             >
               {CURRENCY_LIST.map((item) => (
                 <option key={item.code} value={item.code}>
@@ -200,15 +187,10 @@ export function CreateTripSheet({
           </div>
         </div>
 
-        <div>
-          <label
-            htmlFor={participantId}
-            className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
-          >
-            Имя участника
-          </label>
+        <div className="space-y-1.5">
+          <Label htmlFor={participantId}>Имя участника</Label>
           <div className="flex gap-2">
-            <input
+            <Input
               id={participantId}
               type="text"
               value={participantInput}
@@ -220,25 +202,27 @@ export function CreateTripSheet({
                 }
               }}
               placeholder="Имя рыбака"
-              className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
+              className="min-w-0 flex-1"
             />
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={handleAddManualParticipant}
               aria-label="Добавить участника"
-              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-teal-700 bg-teal-50 px-3.5 py-2 text-sm font-semibold text-teal-800 transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-teal-600 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className="shrink-0 border-teal-700 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-600 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" />
               <span>Добавить</span>
-            </button>
+            </Button>
           </div>
 
           {participants.length > 0 ? (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 pt-2">
               {participants.map((name) => (
-                <span
+                <Badge
                   key={name}
-                  className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 pl-3 pr-1.5 text-sm font-medium text-teal-900 dark:border-teal-800 dark:bg-teal-950/70 dark:text-teal-200"
+                  variant="teal"
+                  className="min-h-[36px] gap-1.5 pl-3 pr-1.5 text-sm font-medium"
                 >
                   <span>{name}</span>
                   <button
@@ -249,35 +233,36 @@ export function CreateTripSheet({
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
-                </span>
+                </Badge>
               ))}
             </div>
           ) : null}
 
           {availableSuggestions.length > 0 ? (
-            <div className="mt-3">
-              <p className="mb-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <div className="pt-2">
+              <p className="mb-1.5 text-xs font-medium text-muted-foreground">
                 Быстрый выбор из прошлых поездок:
               </p>
               <div className="flex flex-wrap gap-2">
                 {availableSuggestions.map((friend) => (
-                  <button
+                  <Button
                     key={friend.name}
                     type="button"
+                    variant="outline"
                     onClick={() => addParticipantName(friend.name)}
                     aria-label={`Добавить друга ${friend.name}`}
-                    className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors duration-150 hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-amber-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
+                    className="rounded-full bg-muted/60 px-3 py-1.5 font-medium hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900 dark:hover:border-amber-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
                   >
                     <Plus className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
                     <span>{friend.name}</span>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
           ) : null}
 
           {participants.length === 1 ? (
-            <p className="mt-2.5 flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
+            <p className="mt-2 flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Для деления трат обычно нужно минимум 2 участника.</span>
             </p>
@@ -294,20 +279,12 @@ export function CreateTripSheet({
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
+          <Button type="button" variant="outline" onClick={onClose}>
             Отмена
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:bg-teal-600 dark:hover:bg-teal-500"
-          >
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Создаём...' : 'Создать вылазку'}
-          </button>
+          </Button>
         </div>
       </form>
     </BottomSheet>

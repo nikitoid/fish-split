@@ -1,5 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { CloudOff, Link2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import type { JoinTripResult } from '../sync/syncEngine';
 import { BottomSheet } from './BottomSheet';
 
@@ -76,19 +79,14 @@ export function JoinTripSheet({
           </div>
         ) : null}
 
-        <div>
-          <label
-            htmlFor={codeInputId}
-            className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-200"
-          >
-            Код поездки
-          </label>
+        <div className="space-y-1.5">
+          <Label htmlFor={codeInputId}>Код поездки</Label>
           <div className="relative">
             <Link2
               className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               aria-hidden="true"
             />
-            <input
+            <Input
               id={codeInputId}
               type="text"
               inputMode="text"
@@ -101,7 +99,7 @@ export function JoinTripSheet({
                 if (error) setError(null);
               }}
               placeholder="AB12CD"
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2.5 font-mono text-base tracking-widest text-slate-900 uppercase placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-teal-400"
+              className="pl-10 font-mono tracking-widest uppercase"
             />
           </div>
         </div>
@@ -116,20 +114,12 @@ export function JoinTripSheet({
         ) : null}
 
         <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-          >
+          <Button type="button" variant="outline" onClick={onClose}>
             Отмена
-          </button>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className="inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-teal-600 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2 dark:bg-teal-600 dark:hover:bg-teal-500"
-          >
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
             {isSubmitting ? 'Подключаемся...' : 'Подключиться'}
-          </button>
+          </Button>
         </div>
       </form>
     </BottomSheet>

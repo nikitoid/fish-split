@@ -56,6 +56,7 @@
 
 - **Font Stack:** System UI / Inter (`system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif`) — offline-safe (no network font blocking under Lie-Fi).
 - **Tabular Numbers:** `tabular-nums` for all monetary totals, dates, and join codes.
+- **UI Primitives:** `shadcn/ui` (`src/components/ui/*`, Radix UI + Tailwind v4 `@theme inline` tokens in `src/index.css`, `cn()` in `src/lib/utils.ts`, toasts via `sonner`).
 - **Icons:** `lucide-react` exclusively (`aria-hidden="true"` when decorative; `aria-label` on icon-only buttons). No emojis as structural icons.
 - **Touch Targets:** Minimum `44px` height (`min-h-[44px]`) on all buttons, chips, and interactive rows.
 

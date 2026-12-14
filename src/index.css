@@ -1,47 +1,93 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0f766e;
+  --primary-foreground: #ffffff;
+  --secondary: #f59e0b;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #fef3c7;
+  --accent-foreground: #92400e;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #0f766e;
+  --radius: 0.75rem;
+
   --color-brand: #0f766e;
   --color-brand-hover: #0d9488;
   --color-brand-accent: #f59e0b;
-  --color-primary: #0f766e;
-  --color-on-primary: #ffffff;
-  --color-secondary: #f59e0b;
-  --color-on-secondary: #0f172a;
-  --color-surface: #f8fafc;
-  --color-card: #ffffff;
-  --color-text: #0f172a;
-  --color-muted: #f1f5f9;
-  --color-muted-text: #475569;
-  --color-border: #e2e8f0;
-  --color-ring: #0f766e;
 }
 
 .dark {
+  --background: #020617;
+  --foreground: #f8fafc;
+  --card: #0f172a;
+  --card-foreground: #f8fafc;
+  --popover: #0f172a;
+  --popover-foreground: #f8fafc;
+  --primary: #0d9488;
+  --primary-foreground: #ffffff;
+  --secondary: #fbbf24;
+  --secondary-foreground: #0f172a;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #451a03;
+  --accent-foreground: #fcd34d;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #1e293b;
+  --input: #334155;
+  --ring: #2dd4bf;
+
   --color-brand: #14b8a6;
   --color-brand-hover: #2dd4bf;
   --color-brand-accent: #fbbf24;
-  --color-primary: #14b8a6;
-  --color-on-primary: #042f2e;
-  --color-secondary: #fbbf24;
-  --color-on-secondary: #0f172a;
-  --color-surface: #020617;
-  --color-card: #0f172a;
-  --color-text: #f8fafc;
-  --color-muted: #1e293b;
-  --color-muted-text: #94a3b8;
-  --color-border: #1e293b;
-  --color-ring: #2dd4bf;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 html,
 body {
   margin: 0;
   min-height: 100dvh;
-  background-color: var(--color-surface);
-  color: var(--color-text);
+  background-color: var(--background);
+  color: var(--foreground);
   overflow-x: hidden;
   font-family:
     system-ui,

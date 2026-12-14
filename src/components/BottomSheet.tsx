@@ -1,5 +1,21 @@
-import { useEffect, useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { X } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerHeader,
+  DrawerTitle,
+} from '@/components/ui/drawer';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -9,7 +25,7 @@ export interface BottomSheetProps {
   children: ReactNode;
 }
 
-/** Responsive modal dialog: bottom sheet on mobile, centered dialog on desktop. */
+/** Responsive modal: swipeable vaul Drawer on mobile, centered Dialog on desktop. */
 export function BottomSheet({
   isOpen,
   onClose,
@@ -17,81 +33,49 @@ export function BottomSheet({
   description,
   children,
 }: BottomSheetProps) {
-  const titleId = useId();
-  const descriptionId = useId();
+  const isDesktop = useMediaQuery('(min-width: 768px)', true);
 
-  useEffect(() => {
-    if (!isOpen) {
-      return undefined;
-    }
+  if (isDesktop) {
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0">
+          <DialogHeader className="border-b border-border px-5 py-4 pr-14">
+            <DialogTitle>{title}</DialogTitle>
+            {description ? (
+              <DialogDescription>{description}</DialogDescription>
+            ) : (
+              <DialogDescription className="sr-only">{title}</DialogDescription>
+            )}
+          </DialogHeader>
 
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose();
-      }
-    };
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
-
-  if (!isOpen) {
-    return null;
+          <div className="overflow-y-auto px-5 py-4">{children}</div>
+        </DialogContent>
+      </Dialog>
+    );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
-      <div
-        className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px] transition-opacity"
-        aria-hidden="true"
-        onClick={onClose}
-      />
-
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={description ? descriptionId : undefined}
-        className="relative z-10 flex max-h-[90dvh] w-full flex-col rounded-t-2xl border border-slate-200 bg-white shadow-xl md:max-w-lg md:rounded-2xl dark:border-slate-800 dark:bg-slate-900"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-3.5 sm:px-5 dark:border-slate-800">
-          <div className="min-w-0">
-            <h2
-              id={titleId}
-              className="text-lg font-bold text-slate-900 dark:text-slate-50"
-            >
-              {title}
-            </h2>
-            {description ? (
-              <p
-                id={descriptionId}
-                className="mt-0.5 text-sm text-slate-600 dark:text-slate-400"
-              >
-                {description}
-              </p>
-            ) : null}
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
+    <Drawer open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DrawerContent>
+        <DrawerHeader className="relative border-b border-border px-4 py-3 pr-14">
+          <DrawerTitle>{title}</DrawerTitle>
+          {description ? (
+            <DrawerDescription>{description}</DrawerDescription>
+          ) : (
+            <DrawerDescription className="sr-only">{title}</DrawerDescription>
+          )}
+          <DrawerClose
             aria-label="Закрыть"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            className="absolute right-3 top-2.5 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
+          </DrawerClose>
+        </DrawerHeader>
 
-        <div className="overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5">
+        <div className="overflow-y-auto px-4 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           {children}
         </div>
-      </div>
-    </div>
+      </DrawerContent>
+    </Drawer>
   );
 }
