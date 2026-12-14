@@ -282,6 +282,20 @@ const SECTION_PAD = 22;
 const SECTION_GAP = 18;
 const INNER_WIDTH = CARD_WIDTH - OUTER_PAD * 2;
 const CONTENT_WIDTH = INNER_WIDTH - SECTION_PAD * 2;
+const MAX_CANVAS_HEIGHT_PX = 4096;
+const DEFAULT_CANVAS_DPR = 2;
+const MIN_CANVAS_DPR = 1;
+
+/** Computes an adaptive canvas DPR capped so total backing height stays within mobile GPU limits. */
+export function computeCanvasDpr(totalHeight: number): number {
+  if (totalHeight <= 0 || totalHeight * DEFAULT_CANVAS_DPR <= MAX_CANVAS_HEIGHT_PX) {
+    return DEFAULT_CANVAS_DPR;
+  }
+  return Math.max(
+    MIN_CANVAS_DPR,
+    Math.min(DEFAULT_CANVAS_DPR, MAX_CANVAS_HEIGHT_PX / totalHeight),
+  );
+}
 
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
@@ -367,16 +381,32 @@ function wrapTextLines(
   return lines.slice(0, maxLines);
 }
 
-function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+/** Truncates text to fit maxWidth with a trailing ellipsis using binary search. */
+export function truncateText(
+  ctx: Pick<CanvasRenderingContext2D, 'measureText'>,
+  text: string,
+  maxWidth: number,
+): string {
   if (ctx.measureText(text).width <= maxWidth) {
     return text;
   }
-  const ellipsis = '…';
-  let trimmed = text;
-  while (trimmed.length > 1 && ctx.measureText(`${trimmed}${ellipsis}`).width > maxWidth) {
-    trimmed = trimmed.slice(0, -1);
+  if (text.length <= 1) {
+    return text ? `${text}…` : '…';
   }
-  return `${trimmed}${ellipsis}`;
+  const ellipsis = '…';
+  let low = 1;
+  let high = text.length - 1;
+  let best = 1;
+  while (low <= high) {
+    const mid = (low + high) >>> 1;
+    if (ctx.measureText(`${text.slice(0, mid)}${ellipsis}`).width <= maxWidth) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return `${text.slice(0, best)}${ellipsis}`;
 }
 
 function drawAvatarCircle(
@@ -465,8 +495,8 @@ export function renderTripSummaryCanvas(
     footerHeight +
     OUTER_PAD;
 
-  const dpr = 2;
-  canvas.width = CARD_WIDTH * dpr;
+  const dpr = computeCanvasDpr(totalHeight);
+  canvas.width = Math.round(CARD_WIDTH * dpr);
   canvas.height = Math.ceil(totalHeight * dpr);
 
   const ctx = canvas.getContext('2d');

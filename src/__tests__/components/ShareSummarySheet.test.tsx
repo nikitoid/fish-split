@@ -164,4 +164,33 @@ describe('ShareSummarySheet', () => {
     expect(writeText.mock.calls[0][0]).toContain('Иван → Пётр: 500 ₽');
     expect(screen.getByText(/Скопировано/i)).toBeInTheDocument();
   });
+
+  it('отменяет отложенный рендер картинки при быстром закрытии шторки', async () => {
+    const renderSpy = vi
+      .spyOn(shareImageModule, 'renderTripSummaryImageBlob')
+      .mockResolvedValue(new Blob(['png'], { type: 'image/png' }));
+
+    const { rerender } = render(
+      <ShareSummarySheet
+        isOpen={true}
+        onClose={vi.fn()}
+        bundle={SAMPLE_BUNDLE}
+        roundSettlements={true}
+      />,
+    );
+
+    expect(renderSpy).not.toHaveBeenCalled();
+
+    rerender(
+      <ShareSummarySheet
+        isOpen={false}
+        onClose={vi.fn()}
+        bundle={SAMPLE_BUNDLE}
+        roundSettlements={true}
+      />,
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    expect(renderSpy).not.toHaveBeenCalled();
+  });
 });

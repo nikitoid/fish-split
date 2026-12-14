@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDB } from '../../storage/db';
 import {
   DEFAULT_APP_SETTINGS,
+  getAllTripSummaries,
   getAppSettings,
   getExpense,
   getExpensesByTrip,
@@ -242,5 +243,49 @@ describe('localStore', () => {
 
     await saveAppSettings({ roundSettlements: false, theme: 'dark' });
     expect(await getAppSettings()).toEqual({ roundSettlements: false, theme: 'dark' });
+  });
+
+  it('aggregates trip summaries in a single pass and excludes soft-deleted or unrelated records', async () => {
+    expect(await getAllTripSummaries([])).toEqual({});
+
+    const trip1 = makeTrip({ id: 'trip-1', title: 'Волга' });
+    const trip2 = makeTrip({ id: 'trip-2', title: 'Ока' });
+    const ignoredTrip = makeTrip({ id: 'trip-ignored', title: 'Незапрошенная' });
+
+    await saveTrip(trip1);
+    await saveTrip(trip2);
+    await saveTrip(ignoredTrip);
+
+    await saveParticipant(makeParticipant({ id: 'p1', tripId: 'trip-1', name: 'Иван' }));
+    await saveParticipant(makeParticipant({ id: 'p2', tripId: 'trip-1', name: 'Пётр' }));
+    await saveParticipant(
+      makeParticipant({ id: 'p-del', tripId: 'trip-1', name: 'Удалён', deleted: true }),
+    );
+    await saveParticipant(
+      makeParticipant({ id: 'p-other', tripId: 'trip-ignored', name: 'Чужой' }),
+    );
+
+    await saveExpense(makeExpense({ id: 'e1', tripId: 'trip-1', amountCents: 12000 }));
+    await saveExpense(makeExpense({ id: 'e2', tripId: 'trip-1', amountCents: 8500 }));
+    await saveExpense(
+      makeExpense({ id: 'e-del', tripId: 'trip-1', amountCents: 50000, deleted: true }),
+    );
+    await saveExpense(
+      makeExpense({ id: 'e-other', tripId: 'trip-ignored', amountCents: 99900 }),
+    );
+
+    const summaries = await getAllTripSummaries([trip1, trip2]);
+
+    expect(summaries['trip-1']).toEqual({
+      totalCents: 20500,
+      participantCount: 2,
+      participantNames: ['Иван', 'Пётр'],
+    });
+    expect(summaries['trip-2']).toEqual({
+      totalCents: 0,
+      participantCount: 0,
+      participantNames: [],
+    });
+    expect(summaries['trip-ignored']).toBeUndefined();
   });
 });

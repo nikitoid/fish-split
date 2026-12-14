@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTripImageFilename,
   buildTripSummaryCardData,
+  computeCanvasDpr,
+  renderTripSummaryCanvas,
+  truncateText,
 } from '../../domain/shareImage';
 import type { TripBundle } from '../../types';
 
@@ -146,5 +149,96 @@ describe('shareImage', () => {
     ).toBe('fishsplit-vyezd-na-volgu-2026-07-15.png');
 
     expect(buildTripImageFilename({ title: '   ', date: '' })).toBe('fishsplit-trip-summary.png');
+  });
+});
+
+describe('shareImage Canvas helpers', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('truncateText возвращает исходный текст, если он помещается, и обрезает бинарным поиском с O(log N) замерами', () => {
+    const measureText = vi.fn((value: string) => ({ width: value.length * 10 }) as TextMetrics);
+    const ctx = { measureText };
+
+    expect(truncateText(ctx, 'Короткий', 100)).toBe('Короткий');
+    expect(measureText).toHaveBeenCalledTimes(1);
+
+    measureText.mockClear();
+    const longText = 'А'.repeat(500);
+    // maxWidth = 120 -> 11 chars + '…' (12 * 10 = 120)
+    const truncated = truncateText(ctx, longText, 120);
+    expect(truncated).toBe(`${'А'.repeat(11)}…`);
+    expect(measureText.mock.calls.length).toBeLessThan(20);
+
+    // Very narrow maxWidth -> first character + ellipsis
+    expect(truncateText(ctx, 'ДлинноеИмя', 5)).toBe('Д…');
+  });
+
+  it('computeCanvasDpr адаптивно снижает DPR при превышении лимита высоты 4096px', () => {
+    expect(computeCanvasDpr(1200)).toBe(2);
+    expect(computeCanvasDpr(2048)).toBe(2);
+    expect(computeCanvasDpr(3000)).toBeCloseTo(4096 / 3000, 6);
+    expect(computeCanvasDpr(6000)).toBe(1);
+  });
+
+  it('renderTripSummaryCanvas использует адаптивный DPR для высоких карточек', () => {
+    const scaleSpy = vi.fn();
+    const mockCtx = {
+      font: '',
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      textAlign: 'left',
+      textBaseline: 'top',
+      measureText: (text: string) => ({ width: text.length * 8 }) as TextMetrics,
+      scale: scaleSpy,
+      fillRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      arcTo: vi.fn(),
+      arc: vi.fn(),
+      closePath: vi.fn(),
+      fill: vi.fn(),
+      stroke: vi.fn(),
+      fillText: vi.fn(),
+      createLinearGradient: () => ({ addColorStop: vi.fn() }),
+    } as unknown as CanvasRenderingContext2D;
+
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(mockCtx);
+
+    const manyParticipants = Array.from({ length: 25 }, (_, index) => ({
+      id: `p-${index}`,
+      tripId: 'trip-1',
+      name: `Участник ${index + 1}`,
+      createdAt: 1000 + index,
+      updatedAt: 1000 + index,
+    }));
+
+    const tallBundle = createSampleBundle({
+      participants: manyParticipants,
+      expenses: [
+        {
+          id: 'e-tall',
+          tripId: 'trip-1',
+          amountCents: 650000,
+          payerId: 'p-0',
+          participantIds: manyParticipants.map((p) => p.id),
+          category: 'food',
+          comment: 'Общий стол',
+          createdAt: 2000,
+          updatedAt: 2000,
+        },
+      ],
+    });
+
+    const canvas = renderTripSummaryCanvas(tallBundle, { roundToWhole: true, theme: 'light' });
+
+    expect(canvas.height).toBeLessThanOrEqual(4096);
+    expect(scaleSpy).toHaveBeenCalledTimes(1);
+    const [dprX, dprY] = scaleSpy.mock.calls[0];
+    expect(dprX).toBe(dprY);
+    expect(dprX).toBeGreaterThanOrEqual(1);
+    expect(dprX).toBeLessThan(2);
   });
 });

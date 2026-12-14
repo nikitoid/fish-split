@@ -26,9 +26,8 @@ import {
 } from '../storage/friendsBook';
 import {
   DEFAULT_APP_SETTINGS,
+  getAllTripSummaries,
   getAppSettings,
-  getExpensesByTrip,
-  getParticipantsByTrip,
   getTripBundle,
   getTrips,
   saveAppSettings,
@@ -68,6 +67,7 @@ import type {
   SyncStatus,
   Trip,
   TripBundle,
+  TripCardSummary,
 } from '../types';
 import { applyTheme, subscribeToTheme } from './theme';
 
@@ -101,11 +101,7 @@ export interface TogglePaymentInput {
   amountCents: number;
 }
 
-export interface TripCardSummary {
-  totalCents: number;
-  participantCount: number;
-  participantNames: string[];
-}
+export type { TripCardSummary } from '../types';
 
 export type TripSummary = TripCardSummary;
 
@@ -240,27 +236,6 @@ function computeBundleSummary(bundle: TripBundle): TripCardSummary {
   };
 }
 
-async function loadTripSummaries(tripList: Trip[]): Promise<Record<string, TripCardSummary>> {
-  const entries = await Promise.all(
-    tripList.map(async (trip) => {
-      const [participants, expenses] = await Promise.all([
-        getParticipantsByTrip(trip.id),
-        getExpensesByTrip(trip.id),
-      ]);
-      const totalCents = expenses.reduce((sum, item) => sum + item.amountCents, 0);
-      return [
-        trip.id,
-        {
-          totalCents,
-          participantCount: participants.length,
-          participantNames: participants.map((p) => p.name),
-        },
-      ] as const;
-    }),
-  );
-  return Object.fromEntries(entries);
-}
-
 const SyncContext = createContext<SyncContextValue | null>(null);
 const AppDataContext = createContext<AppDataContextValue | null>(null);
 const AppActionsContext = createContext<AppActionsContextValue | null>(null);
@@ -304,7 +279,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
 
   const refreshFromLocalStore = useCallback(async (changedTripId?: string) => {
     const [loadedTrips, count] = await Promise.all([getTrips(), getOutboxCount()]);
-    const loadedSummaries = await loadTripSummaries(loadedTrips);
+    const loadedSummaries = await getAllTripSummaries(loadedTrips);
     tripsRef.current = loadedTrips;
     setTrips(loadedTrips);
     setTripSummaries(loadedSummaries);
@@ -365,7 +340,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
           getFriendSuggestions(),
           getOutboxCount(),
         ]);
-        const loadedSummaries = await loadTripSummaries(loadedTrips);
+        const loadedSummaries = await getAllTripSummaries(loadedTrips);
 
         if (cancelled) {
           return;
@@ -444,7 +419,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       const sorted = sortTrips(mergedTrips.filter((t) => !t.deleted));
       tripsRef.current = sorted;
       setTrips(sorted);
-      void loadTripSummaries(sorted).then(setTripSummaries);
+      void getAllTripSummaries(sorted).then(setTripSummaries);
     });
   }, [authUser, syncEngine]);
 
@@ -1007,7 +982,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     async (code: string): Promise<JoinTripResult> => {
       const result = await syncEngine.joinTripByCode(code);
       const loadedTrips = await getTrips();
-      const loadedSummaries = await loadTripSummaries(loadedTrips);
+      const loadedSummaries = await getAllTripSummaries(loadedTrips);
       tripsRef.current = loadedTrips;
       activeTripIdRef.current = result.tripId;
       activeBundleRef.current = result.bundle;

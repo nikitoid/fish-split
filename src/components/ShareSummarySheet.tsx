@@ -62,6 +62,8 @@ export function ShareSummarySheet({
 
     let cancelled = false;
     let createdUrl: string | null = null;
+    let rafId: number | undefined;
+    let timerId: ReturnType<typeof setTimeout> | undefined;
 
     setIsGenerating(true);
     setRenderError(null);
@@ -69,34 +71,67 @@ export function ShareSummarySheet({
     setPreviewUrl(null);
 
     const theme = getActiveThemeMode();
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    void renderTripSummaryImageBlob(bundle, { roundToWhole: roundSettlements, theme })
-      .then((blob) => {
-        if (cancelled) {
-          return;
-        }
-        setImageBlob(blob);
-        if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
-          createdUrl = URL.createObjectURL(blob);
-          setPreviewUrl(createdUrl);
-        }
-      })
-      .catch((error) => {
-        if (cancelled) {
-          return;
-        }
-        setRenderError(
-          error instanceof Error ? error.message : 'Не удалось сформировать картинку итогов',
-        );
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsGenerating(false);
-        }
-      });
+    const startRender = () => {
+      if (cancelled) {
+        return;
+      }
+
+      void renderTripSummaryImageBlob(bundle, { roundToWhole: roundSettlements, theme })
+        .then((blob) => {
+          if (cancelled) {
+            return;
+          }
+          setImageBlob(blob);
+          if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            createdUrl = URL.createObjectURL(blob);
+            setPreviewUrl(createdUrl);
+          }
+        })
+        .catch((error) => {
+          if (cancelled) {
+            return;
+          }
+          setRenderError(
+            error instanceof Error ? error.message : 'Не удалось сформировать картинку итогов',
+          );
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setIsGenerating(false);
+          }
+        });
+    };
+
+    const scheduleRender = () => {
+      if (cancelled) {
+        return;
+      }
+      if (prefersReducedMotion) {
+        startRender();
+      } else {
+        timerId = setTimeout(startRender, 180);
+      }
+    };
+
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(scheduleRender);
+    } else {
+      scheduleRender();
+    }
 
     return () => {
       cancelled = true;
+      if (rafId !== undefined && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafId);
+      }
+      if (timerId !== undefined) {
+        clearTimeout(timerId);
+      }
       if (createdUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
         URL.revokeObjectURL(createdUrl);
       }

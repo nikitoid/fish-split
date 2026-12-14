@@ -5,6 +5,7 @@ import type {
   PaymentRecord,
   Trip,
   TripBundle,
+  TripCardSummary,
 } from '../types';
 import {
   idbGet,
@@ -12,6 +13,7 @@ import {
   idbGetAllByIndex,
   idbPut,
   openDB,
+  requestToPromise,
   transactionPromise,
   type StoreName,
 } from './db';
@@ -207,6 +209,52 @@ export async function saveTripBundle(bundle: TripBundle): Promise<void> {
   }
 
   await transactionPromise(tx);
+}
+
+/** Aggregates participant counts, names, and total expenses for all given trips in one IDB transaction. */
+export async function getAllTripSummaries(
+  trips: Trip[],
+): Promise<Record<string, TripCardSummary>> {
+  const summaries: Record<string, TripCardSummary> = {};
+  if (trips.length === 0) {
+    return summaries;
+  }
+
+  const tripIds = new Set<string>();
+  for (const trip of trips) {
+    tripIds.add(trip.id);
+    summaries[trip.id] = {
+      totalCents: 0,
+      participantCount: 0,
+      participantNames: [],
+    };
+  }
+
+  const db = await openDB();
+  const tx = db.transaction(['participants', 'expenses'], 'readonly');
+
+  const [allParticipants, allExpenses] = await Promise.all([
+    requestToPromise(tx.objectStore('participants').getAll() as IDBRequest<Participant[]>),
+    requestToPromise(tx.objectStore('expenses').getAll() as IDBRequest<Expense[]>),
+  ]);
+
+  for (const participant of allParticipants) {
+    if (participant.deleted || !tripIds.has(participant.tripId)) {
+      continue;
+    }
+    const summary = summaries[participant.tripId];
+    summary.participantCount += 1;
+    summary.participantNames.push(participant.name);
+  }
+
+  for (const expense of allExpenses) {
+    if (expense.deleted || !tripIds.has(expense.tripId)) {
+      continue;
+    }
+    summaries[expense.tripId].totalCents += expense.amountCents;
+  }
+
+  return summaries;
 }
 
 export async function getAppSettings(): Promise<AppSettings> {

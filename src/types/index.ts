@@ -115,3 +115,9 @@ export interface CategoryTotal {
   percentage: number;
   count: number;
 }
+
+export interface TripCardSummary {
+  totalCents: number;
+  participantCount: number;
+  participantNames: string[];
+}
