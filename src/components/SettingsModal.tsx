@@ -25,7 +25,7 @@ import type { AppSettings, SyncStatus, ThemeMode } from '../types';
 import { BottomSheet } from './BottomSheet';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Monitor }> = [
-  { value: 'system', label: 'Системная', icon: Monitor },
+  { value: 'system', label: 'Авто', icon: Monitor },
   { value: 'light', label: 'Светлая', icon: Sun },
   { value: 'dark', label: 'Тёмная', icon: Moon },
 ];

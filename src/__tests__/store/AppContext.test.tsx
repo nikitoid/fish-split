@@ -26,7 +26,7 @@ import {
   type AppDataContextValue,
   type SyncContextValue,
 } from '../../store/AppContext';
-import { resetFirebaseServicesForTests } from '../../sync/firebaseConfig';
+import * as firebaseConfig from '../../sync/firebaseConfig';
 import { THEME_STORAGE_KEY } from '../../store/theme';
 import type { SyncEngine } from '../../sync/syncEngine';
 import type { Participant, Trip } from '../../types';
@@ -70,7 +70,7 @@ function renderWithAppProvider() {
 describe('AppContext', () => {
   beforeEach(async () => {
     await resetDB();
-    resetFirebaseServicesForTests();
+    firebaseConfig.resetFirebaseServicesForTests();
     document.documentElement.classList.remove('dark');
     window.localStorage.removeItem(THEME_STORAGE_KEY);
     Object.defineProperty(navigator, 'onLine', {
@@ -79,6 +79,7 @@ describe('AppContext', () => {
       value: true,
     });
     vi.restoreAllMocks();
+    vi.spyOn(firebaseConfig, 'isFirebaseConfigured').mockReturnValue(false);
   });
 
   it('hydrates trips, settings, and friend suggestions from localStore on startup', async () => {
@@ -409,7 +410,13 @@ describe('AppContext', () => {
     expect((await getTrip(tripId))?.deleted).toBe(true);
 
     const outbox = await getPendingOutbox();
-    expect(outbox.some((op) => op.entityType === 'trip' && op.entityId === tripId && op.action === 'delete')).toBe(true);
+    const tripOutbox = outbox.filter((op) => op.tripId === tripId);
+    expect(tripOutbox).toHaveLength(1);
+    expect(tripOutbox[0]).toMatchObject({
+      entityType: 'trip',
+      entityId: tripId,
+      action: 'delete',
+    });
   });
 
   it('exports single trip and full backup, and imports with LWW merging, friends, and settings', async () => {

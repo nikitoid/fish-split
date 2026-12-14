@@ -3,10 +3,12 @@ import {
   Calendar,
   ChevronDown,
   Compass,
+  Copy,
   Link2,
   Plus,
   Users,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   Avatar,
   AvatarFallback,
@@ -19,6 +21,7 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { copyTripJoinCode } from '@/lib/clipboard';
 import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import {
   AnimatedCollapse,
@@ -129,6 +132,14 @@ export function TripsPage() {
     [trips],
   );
 
+  const handleCopyCode = async (joinCode: string) => {
+    try {
+      await copyTripJoinCode(joinCode);
+    } catch {
+      toast.error('Не удалось скопировать код');
+    }
+  };
+
   const renderTripCard = (trip: Trip, index: number) => {
     const summary = tripSummaries[trip.id] ?? {
       totalCents: 0,
@@ -142,15 +153,15 @@ export function TripsPage() {
     const visibleNames = summary.participantNames.slice(0, MAX_VISIBLE_AVATARS);
     const extraCount = Math.max(0, summary.participantNames.length - MAX_VISIBLE_AVATARS);
 
-    const cardButton = (
-      <button
-        type="button"
-        onClick={() => void selectTrip(trip.id)}
-        className="group block w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    const cardContent = (
+      <Card
+        interactive
+        className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 hover:border-primary/40"
       >
-        <Card
-          interactive
-          className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40"
+        <button
+          type="button"
+          onClick={() => void selectTrip(trip.id)}
+          className="group flex w-full cursor-pointer flex-col gap-3.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface-1"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-1">
@@ -193,34 +204,41 @@ export function TripsPage() {
               </AvatarGroup>
             ) : null}
           </div>
+        </button>
 
-          <Separator className="bg-border/70" />
+        <Separator className="bg-border/70" />
 
-          <div className="flex items-center justify-between gap-2">
-            <Badge variant="amber" className="rounded-lg px-2 font-mono">
-              Код: {trip.joinCode}
-            </Badge>
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => void handleCopyCode(trip.joinCode)}
+            aria-label={`Скопировать код ${trip.joinCode}`}
+            title="Нажмите, чтобы скопировать код"
+            className="inline-flex min-h-[32px] cursor-pointer items-center gap-1.5 rounded-lg border border-accent-foreground/20 bg-accent px-2 py-0.5 font-mono text-xs font-semibold text-accent-foreground tabular-nums transition-colors hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Copy className="size-3" aria-hidden="true" />
+            <span>Код: {trip.joinCode}</span>
+          </button>
 
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Users className="size-3.5 text-primary" aria-hidden="true" />
-              {pluralizeParticipants(summary.participantCount)}
-            </span>
-          </div>
-        </Card>
-      </button>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <Users className="size-3.5 text-primary" aria-hidden="true" />
+            {pluralizeParticipants(summary.participantCount)}
+          </span>
+        </div>
+      </Card>
     );
 
     if (index < MAX_ANIMATED_ITEMS) {
       return (
         <AnimatedListItem key={trip.id} className="list-card-optimize">
-          {cardButton}
+          {cardContent}
         </AnimatedListItem>
       );
     }
 
     return (
       <div key={trip.id} className="list-card-optimize">
-        {cardButton}
+        {cardContent}
       </div>
     );
   };

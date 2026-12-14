@@ -383,4 +383,43 @@ describe('TripsPage', () => {
       expect(screen.getByTestId('active-trip-id')).toHaveTextContent('trip-click-1');
     });
   });
+
+  it('копирует код поездки по нажатию на бейдж без открытия карточки', async () => {
+    const trip: Trip = {
+      id: 'trip-copy-1',
+      title: 'Волга-матушка',
+      date: '2026-09-14',
+      currency: 'RUB',
+      status: 'active',
+      joinCode: 'VLG456',
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+    await saveTrip(trip);
+    await saveParticipant({
+      id: 'p-copy-1',
+      tripId: 'trip-copy-1',
+      name: 'Иван',
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const { waitUntilReady } = renderTripsPage();
+    await waitUntilReady();
+
+    await user.click(screen.getByRole('button', { name: /Скопировать код VLG456/i }));
+
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('VLG456');
+    });
+    expect(screen.getByTestId('active-trip-id')).toHaveTextContent('none');
+    expect(screen.queryByRole('button', { name: /Удалить вылазку/i })).not.toBeInTheDocument();
+  });
 });

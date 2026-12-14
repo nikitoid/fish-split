@@ -15,11 +15,15 @@ const mocks = vi.hoisted(() => {
   };
   const mockDb = { type: 'firestore' };
   const mockApp = { name: '[DEFAULT]' };
+  const batchDelete = vi.fn();
+  const batchCommit = vi.fn(async () => undefined);
 
   return {
     mockApp,
     mockAuth,
     mockDb,
+    batchDelete,
+    batchCommit,
     isFirebaseConfigured: vi.fn(() => true),
     getFirebaseServices: vi.fn(async (): Promise<{ app: unknown; auth: unknown; db: unknown } | null> => ({
       app: mockApp,
@@ -43,8 +47,14 @@ const mocks = vi.hoisted(() => {
     query: vi.fn((colRef: unknown, ...constraints: unknown[]) => ({ colRef, constraints })),
     where: vi.fn((field: string, op: string, value: unknown) => ({ field, op, value })),
     arrayUnion: vi.fn((...values: unknown[]) => ({ __arrayUnion: values })),
+    arrayRemove: vi.fn((...values: unknown[]) => ({ __arrayRemove: values })),
     setDoc: vi.fn(async (_ref: unknown, _data: unknown, _options?: unknown) => undefined),
     updateDoc: vi.fn(async (_ref: unknown, _data: unknown) => undefined),
+    deleteDoc: vi.fn(async (_ref: unknown) => undefined),
+    writeBatch: vi.fn(() => ({
+      delete: batchDelete,
+      commit: batchCommit,
+    })),
     getDoc: vi.fn(),
     getDocs: vi.fn(),
     onSnapshot: vi.fn(() => () => {}),
@@ -71,8 +81,11 @@ vi.mock('firebase/firestore', () => ({
   query: mocks.query,
   where: mocks.where,
   arrayUnion: mocks.arrayUnion,
+  arrayRemove: mocks.arrayRemove,
   setDoc: mocks.setDoc,
   updateDoc: mocks.updateDoc,
+  deleteDoc: mocks.deleteDoc,
+  writeBatch: mocks.writeBatch,
   getDoc: mocks.getDoc,
   getDocs: mocks.getDocs,
   onSnapshot: mocks.onSnapshot,
@@ -141,6 +154,8 @@ describe('syncEngine', () => {
     });
     mocks.setDoc.mockResolvedValue(undefined);
     mocks.updateDoc.mockResolvedValue(undefined);
+    mocks.deleteDoc.mockResolvedValue(undefined);
+    mocks.batchCommit.mockResolvedValue(undefined);
   });
 
   it('transitions immediately to local without network calls when Firebase is not configured', async () => {
@@ -391,5 +406,129 @@ describe('syncEngine', () => {
       expect.arrayContaining(['exp-local', 'exp-remote']),
     );
     expect(onDataChanged).toHaveBeenCalledWith('trip-join-1');
+  });
+
+  it('deletes subcollections, joinCode, and trip document in Firestore when owner deletes a trip', async () => {
+    const trip = makeTrip({
+      id: 'trip-del-1',
+      joinCode: 'DEL123',
+      ownerUid: 'uid-local-1',
+      memberUids: ['uid-local-1'],
+    });
+    await enqueueOutbox({
+      tripId: trip.id,
+      entityType: 'trip',
+      entityId: trip.id,
+      action: 'delete',
+      payload: { ...trip, deleted: true },
+    });
+
+    const pRef = { path: 'trips/trip-del-1/participants/p-1' };
+    const eRef = { path: 'trips/trip-del-1/expenses/e-1' };
+    const payRef = { path: 'trips/trip-del-1/payments/pay-1' };
+
+    mocks.getDoc.mockImplementation(async (docRef: { path: string }) => {
+      if (docRef.path === 'trips/trip-del-1') {
+        return {
+          exists: () => true,
+          id: 'trip-del-1',
+          data: () => trip,
+        };
+      }
+      return { exists: () => false, id: 'missing', data: () => undefined };
+    });
+
+    mocks.getDocs.mockImplementation(async (colRef: { path: string }) => {
+      if (colRef.path === 'trips/trip-del-1/participants') {
+        return { docs: [{ id: 'p-1', ref: pRef, data: () => ({}) }] };
+      }
+      if (colRef.path === 'trips/trip-del-1/expenses') {
+        return { docs: [{ id: 'e-1', ref: eRef, data: () => ({}) }] };
+      }
+      if (colRef.path === 'trips/trip-del-1/payments') {
+        return { docs: [{ id: 'pay-1', ref: payRef, data: () => ({}) }] };
+      }
+      return { docs: [] };
+    });
+
+    const engine = createSyncEngine({ isOnline: () => true, timeoutMs: 100 });
+    const result = await engine.syncNow();
+
+    expect(result.status).toBe('synced');
+    expect(result.pendingCount).toBe(0);
+    expect(mocks.batchDelete).toHaveBeenCalledWith(pRef);
+    expect(mocks.batchDelete).toHaveBeenCalledWith(eRef);
+    expect(mocks.batchDelete).toHaveBeenCalledWith(payRef);
+    expect(mocks.batchCommit).toHaveBeenCalledTimes(1);
+
+    const deletedPaths = mocks.deleteDoc.mock.calls.map(
+      (call) => (call[0] as unknown as { path: string }).path,
+    );
+    expect(deletedPaths).toEqual(['joinCodes/DEL123', 'trips/trip-del-1']);
+    expect(mocks.batchCommit.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.deleteDoc.mock.invocationCallOrder[1],
+    );
+    expect(await getPendingOutbox()).toHaveLength(0);
+  });
+
+  it('removes only current uid from memberUids when non-owner deletes a joined trip', async () => {
+    const trip = makeTrip({
+      id: 'trip-del-member',
+      joinCode: 'MBR123',
+      ownerUid: 'other-owner',
+      memberUids: ['other-owner', 'uid-local-1'],
+    });
+    await enqueueOutbox({
+      tripId: trip.id,
+      entityType: 'trip',
+      entityId: trip.id,
+      action: 'delete',
+      payload: { ...trip, deleted: true },
+    });
+
+    mocks.getDoc.mockResolvedValue({
+      exists: () => true,
+      id: 'trip-del-member',
+      data: () => trip,
+    });
+
+    const engine = createSyncEngine({ isOnline: () => true, timeoutMs: 100 });
+    const result = await engine.syncNow();
+
+    expect(result.status).toBe('synced');
+    expect(mocks.updateDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'trips/trip-del-member' }),
+      expect.objectContaining({
+        memberUids: { __arrayRemove: ['uid-local-1'] },
+      }),
+    );
+    expect(mocks.deleteDoc).not.toHaveBeenCalled();
+    expect(await getPendingOutbox()).toHaveLength(0);
+  });
+
+  it('clears outbox cleanly when deleted trip no longer exists in Firestore', async () => {
+    const trip = makeTrip({ id: 'trip-missing', joinCode: 'MSG123' });
+    await enqueueOutbox({
+      tripId: trip.id,
+      entityType: 'trip',
+      entityId: trip.id,
+      action: 'delete',
+      payload: { ...trip, deleted: true },
+    });
+
+    mocks.getDoc.mockResolvedValue({
+      exists: () => false,
+      id: 'trip-missing',
+      data: () => undefined,
+    });
+
+    const engine = createSyncEngine({ isOnline: () => true, timeoutMs: 100 });
+    const result = await engine.syncNow();
+
+    expect(result.status).toBe('synced');
+    expect(mocks.deleteDoc).toHaveBeenCalledWith(
+      expect.objectContaining({ path: 'joinCodes/MSG123' }),
+    );
+    expect(await getPendingOutbox()).toHaveLength(0);
   });
 });

@@ -5,6 +5,7 @@ import {
   getOutboxCount,
   getPendingOutbox,
   markOutboxRetry,
+  removeOutboxByTripId,
   removeOutboxItems,
 } from '../../storage/outbox';
 
@@ -148,5 +149,38 @@ describe('outbox', () => {
     });
 
     expect(await getOutboxCount()).toBe(3);
+  });
+
+  it('removes all outbox operations for a deleted trip without touching other trips', async () => {
+    await enqueueOutbox({
+      tripId: 'trip-1',
+      entityType: 'trip',
+      entityId: 'trip-1',
+      action: 'upsert',
+      payload: { title: 'Волга' },
+      createdAt: 100,
+    });
+    await enqueueOutbox({
+      tripId: 'trip-1',
+      entityType: 'participant',
+      entityId: 'p-1',
+      action: 'upsert',
+      payload: { name: 'Иван' },
+      createdAt: 110,
+    });
+    await enqueueOutbox({
+      tripId: 'trip-2',
+      entityType: 'trip',
+      entityId: 'trip-2',
+      action: 'upsert',
+      payload: { title: 'Ока' },
+      createdAt: 120,
+    });
+
+    await removeOutboxByTripId('trip-1');
+
+    const remaining = await getPendingOutbox();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].tripId).toBe('trip-2');
   });
 });

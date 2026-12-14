@@ -1,11 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TripDetailPage } from '../../pages/TripDetailPage';
 import { resetDB } from '../../storage/db';
 import { recordFriends } from '../../storage/friendsBook';
-import { saveExpense, saveParticipant, saveTrip } from '../../storage/localStore';
+import { getTrip, saveExpense, saveParticipant, saveTrip } from '../../storage/localStore';
 import { AppProvider, useApp, type AppContextValue } from '../../store/AppContext';
 import { resetFirebaseServicesForTests } from '../../sync/firebaseConfig';
 import type { Expense, Participant, Trip } from '../../types';
@@ -69,10 +69,14 @@ function renderTripDetailPage(tripId = 'trip-1') {
   function Harness() {
     const ctx = useApp();
     latestContext = ctx;
+    const didInitSelectRef = useRef(false);
 
     useEffect(() => {
-      if (!ctx.isLoading && ctx.activeTripId !== tripId) {
-        void ctx.selectTrip(tripId);
+      if (!ctx.isLoading && !didInitSelectRef.current) {
+        didInitSelectRef.current = true;
+        if (ctx.activeTripId !== tripId) {
+          void ctx.selectTrip(tripId);
+        }
       }
     }, [ctx.isLoading, ctx.activeTripId, ctx.selectTrip]);
 
@@ -167,6 +171,18 @@ describe('TripDetailPage', () => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
     expect(writeText.mock.calls[0][0]).toContain('?join=VLG777');
+
+    await user.click(screen.getByRole('button', { name: /Скопировать код VLG777/i }));
+    await waitFor(() => {
+      expect(writeText).toHaveBeenCalledWith('VLG777');
+    });
+
+    await user.click(participantsTab);
+    const copyCodeButtons = screen.getAllByRole('button', { name: /Скопировать код VLG777/i });
+    await user.click(copyCodeButtons[copyCodeButtons.length - 1]);
+    await waitFor(() => {
+      expect(writeText).toHaveBeenLastCalledWith('VLG777');
+    });
   });
 
   it('отображает список трат с аватаром плательщика и пометкой деления и позволяет добавить и отредактировать трату', async () => {
@@ -341,5 +357,24 @@ describe('TripDetailPage', () => {
     await waitFor(() => {
       expect(screen.queryByText('Антон')).not.toBeInTheDocument();
     });
+  });
+
+  it('показывает подтверждение удаления вылазки и удаляет её после подтверждения', async () => {
+    await seedTripData();
+    const user = userEvent.setup();
+    const { waitUntilReady, getCtx } = renderTripDetailPage();
+    await waitUntilReady();
+
+    await user.click(screen.getByRole('button', { name: /Удалить вылазку/i }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.getByText(/Вылазка «Выезд на Волгу»/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /^Удалить вылазку$/i }));
+
+    await waitFor(() => {
+      expect(getCtx().activeTripId).toBeNull();
+    });
+    expect(getCtx().trips).toHaveLength(0);
+    expect((await getTrip('trip-1'))?.deleted).toBe(true);
   });
 });

@@ -73,7 +73,7 @@ describe('SettingsModal', () => {
     await user.click(roundSwitch);
     expect(onUpdateSettings).toHaveBeenCalledWith({ roundSettlements: false });
 
-    const systemBtn = screen.getByRole('radio', { name: /Системная/i });
+    const systemBtn = screen.getByRole('radio', { name: /Авто/i });
     const darkBtn = screen.getByRole('radio', { name: /Тёмная/i });
     expect(systemBtn).toHaveAttribute('aria-checked', 'true');
     expect(systemBtn).toHaveAttribute('data-state', 'on');

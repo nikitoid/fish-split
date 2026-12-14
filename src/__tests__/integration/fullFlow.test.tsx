@@ -79,6 +79,9 @@ describe('fullFlow integration', () => {
     await user.click(screen.getByRole('button', { name: /^Добавить трату$/i }));
 
     expect(await screen.findByText('На 2 из 3')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
 
     // 4. Переход на вкладку «Расчёт» и проверка переводов и балансов (при округлении по умолчанию)
     const settlementTab = screen.queryByRole('tab', { name: /Расчёт/i });

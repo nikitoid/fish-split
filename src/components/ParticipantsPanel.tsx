@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { getInitials } from '@/lib/utils';
+import { copyTripJoinCode } from '@/lib/clipboard';
 import { getSharedExpenseIds } from '../domain/participantExpenses';
 import type { AddParticipantOptions } from '../store/AppContext';
 import type { CurrencyCode, Expense, FriendSuggestion, Participant } from '../types';
@@ -185,6 +186,14 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
     }
   };
 
+  const handleCopyCode = async () => {
+    try {
+      await copyTripJoinCode(joinCode);
+    } catch {
+      toast.error('Не удалось скопировать код');
+    }
+  };
+
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -197,12 +206,22 @@ export const ParticipantsPanel = memo(function ParticipantsPanel({
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-2/80 px-3.5 py-2.5">
-              <div>
-                <p className="text-xs text-muted-foreground">Код приглашения</p>
-                <p className="font-mono text-lg font-bold tracking-wider text-foreground tabular-nums">
-                  {joinCode}
-                </p>
-              </div>
+              <button
+                type="button"
+                onClick={() => void handleCopyCode()}
+                aria-label={`Скопировать код ${joinCode}`}
+                title="Нажмите, чтобы скопировать код"
+                className="group flex min-h-[44px] cursor-pointer flex-col items-start rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="text-xs text-muted-foreground">Код приглашения</span>
+                <span className="inline-flex items-center gap-1.5 font-mono text-lg font-bold tracking-wider text-foreground tabular-nums">
+                  <span>{joinCode}</span>
+                  <Copy
+                    className="size-3.5 text-muted-foreground transition-colors group-hover:text-primary"
+                    aria-hidden="true"
+                  />
+                </span>
+              </button>
               <Button
                 type="button"
                 variant="outline"

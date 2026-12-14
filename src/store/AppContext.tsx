@@ -46,7 +46,7 @@ import {
   softDeleteTrip,
 } from '../storage/localStore';
 import { mergeTripBundles } from '../storage/merge';
-import { enqueueOutbox, getOutboxCount } from '../storage/outbox';
+import { enqueueOutbox, getOutboxCount, removeOutboxByTripId } from '../storage/outbox';
 import {
   linkOrSignInWithGoogle,
   signOutUser,
@@ -614,7 +614,9 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
 
   const deleteTrip = useCallback(
     async (tripId: string): Promise<void> => {
-      const existing = tripsRef.current.find((t) => t.id === tripId);
+      const existing =
+        tripsRef.current.find((t) => t.id === tripId) ??
+        (activeBundleRef.current?.trip.id === tripId ? activeBundleRef.current.trip : undefined);
       const now = Date.now();
 
       const nextTrips = tripsRef.current.filter((t) => t.id !== tripId);
@@ -634,6 +636,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       }
 
       await softDeleteTrip(tripId, now);
+      await removeOutboxByTripId(tripId);
       await enqueueOutbox({
         tripId,
         entityType: 'trip',

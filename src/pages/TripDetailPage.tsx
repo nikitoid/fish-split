@@ -8,6 +8,7 @@ import {
   Plus,
   Receipt,
   RotateCcw,
+  Trash2,
   Users,
 } from 'lucide-react';
 import { m, useReducedMotion } from 'motion/react';
@@ -18,8 +19,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadJsonFile } from '@/lib/fileTransfer';
+import { copyTripJoinCode } from '@/lib/clipboard';
 import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import { CategoryBreakdown } from '../components/CategoryBreakdown';
+import { DeleteTripDialog } from '../components/DeleteTripDialog';
 import { ExpenseList } from '../components/ExpenseList';
 import type { ExpenseSheetSavePayload } from '../components/ExpenseSheet';
 import { ParticipantsPanel, copyTripInviteLink } from '../components/ParticipantsPanel';
@@ -81,6 +84,7 @@ export function TripDetailPage() {
     updateParticipantExpenses,
     togglePaymentStatus,
     updateTripStatus,
+    deleteTrip,
     exportTrip,
   } = useAppActions();
 
@@ -90,6 +94,7 @@ export function TripDetailPage() {
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [activeTab, setActiveTab] = useState('expenses');
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const shouldMountExpenseSheet = useMountedOnce(isExpenseSheetOpen);
 
@@ -176,6 +181,19 @@ export function TripDetailPage() {
     }
   };
 
+  const handleCopyCode = async () => {
+    try {
+      await copyTripJoinCode(trip.joinCode);
+    } catch {
+      toast.error('Не удалось скопировать код');
+    }
+  };
+
+  const handleDeleteTrip = async (targetTrip: typeof trip) => {
+    await deleteTrip(targetTrip.id);
+    toast.success('Вылазка удалена');
+  };
+
   const handleExportTrip = async () => {
     try {
       const { filename, json } = await exportTrip(trip.id);
@@ -250,11 +268,18 @@ export function TripDetailPage() {
 
         <Separator className="bg-border/70" />
 
-        <CardContent className="flex flex-col gap-2 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <CardContent className="flex flex-col gap-2 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:py-3.5">
           <div className="flex items-center gap-2 sm:w-auto">
-            <Badge variant="amber" className="shrink-0 rounded-full px-3 py-1 font-mono tabular-nums">
-              Код: {trip.joinCode}
-            </Badge>
+            <button
+              type="button"
+              onClick={() => void handleCopyCode()}
+              aria-label={`Скопировать код ${trip.joinCode}`}
+              title="Нажмите, чтобы скопировать код"
+              className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent-foreground/20 bg-accent px-3 py-1 font-mono text-xs font-semibold text-accent-foreground tabular-nums transition-colors hover:bg-accent/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[36px]"
+            >
+              <Copy className="size-3.5" aria-hidden="true" />
+              <span>Код: {trip.joinCode}</span>
+            </button>
             <Button
               type="button"
               variant="outline"
@@ -278,13 +303,6 @@ export function TripDetailPage() {
               <Download data-icon="inline-start" aria-hidden="true" />
               <span>Экспорт JSON</span>
             </Button>
-
-            {isDesktop ? (
-              <Button type="button" onClick={openCreateExpense}>
-                <Plus data-icon="inline-start" aria-hidden="true" />
-                <span>Добавить трату</span>
-              </Button>
-            ) : null}
 
             <Button
               type="button"
@@ -317,9 +335,15 @@ export function TripDetailPage() {
         <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
           <div className="flex flex-col gap-6 lg:col-span-7">
             <section className="flex flex-col gap-3">
-              <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">
-                Траты ({activeExpenses.length})
-              </h2>
+              <div className="flex min-h-[36px] items-center justify-between gap-3">
+                <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">
+                  Траты ({activeExpenses.length})
+                </h2>
+                <Button type="button" size="sm" onClick={openCreateExpense}>
+                  <Plus data-icon="inline-start" aria-hidden="true" />
+                  <span>Добавить трату</span>
+                </Button>
+              </div>
               <ExpenseList
                 expenses={activeExpenses}
                 participants={activeParticipants}
@@ -346,7 +370,14 @@ export function TripDetailPage() {
             </section>
           </div>
 
-          <div className="lg:col-span-5">{settlementSection}</div>
+          <section className="flex flex-col gap-3 lg:col-span-5">
+            <div className="flex min-h-[36px] items-center">
+              <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">
+                Расчёт
+              </h2>
+            </div>
+            {settlementSection}
+          </section>
         </div>
       ) : (
         <>
@@ -417,6 +448,20 @@ export function TripDetailPage() {
         </>
       )}
 
+      <div className="flex justify-center border-t border-border/60 pt-3 lg:justify-start">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => setIsDeleteDialogOpen(true)}
+          aria-label="Удалить вылазку"
+          className="min-h-[36px] gap-1.5 rounded-full px-3 text-xs text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        >
+          <Trash2 className="size-3.5" data-icon="inline-start" aria-hidden="true" />
+          <span>Удалить вылазку</span>
+        </Button>
+      </div>
+
       {shouldMountExpenseSheet ? (
         <Suspense fallback={null}>
           <LazyExpenseSheet
@@ -430,6 +475,12 @@ export function TripDetailPage() {
           />
         </Suspense>
       ) : null}
+
+      <DeleteTripDialog
+        trip={isDeleteDialogOpen ? trip : null}
+        onOpenChange={setIsDeleteDialogOpen}
+        onConfirm={handleDeleteTrip}
+      />
     </div>
   );
 }

@@ -45,6 +45,129 @@ function normalizeTripPayload(
   });
 }
 
+function isIgnorableDeleteError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') {
+    return false;
+  }
+  const code = (error as { code?: unknown }).code;
+  return code === 'not-found' || code === 'permission-denied';
+}
+
+const DELETE_BATCH_LIMIT = 450;
+
+/**
+ * Deletes a trip (and its subcollections + joinCode) from Firestore for the owner,
+ * or removes the current user from `memberUids` if they are a joined participant.
+ */
+export async function deleteTripFromCloud(
+  db: Firestore,
+  tripId: string,
+  uid: string,
+  fallbackJoinCode?: string,
+  timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
+): Promise<void> {
+  const {
+    arrayRemove,
+    collection,
+    deleteDoc,
+    doc,
+    getDoc,
+    getDocs,
+    updateDoc,
+    writeBatch,
+  } = await import('firebase/firestore');
+
+  const tryDeleteJoinCode = async (rawCode?: string) => {
+    const normalizedCode = typeof rawCode === 'string' ? normalizeJoinCode(rawCode) : '';
+    if (!normalizedCode) {
+      return;
+    }
+    try {
+      await withTimeout(
+        deleteDoc(doc(db, 'joinCodes', normalizedCode)),
+        timeoutMs,
+        'deleteJoinCode',
+      );
+    } catch (error) {
+      if (!isIgnorableDeleteError(error)) {
+        throw error;
+      }
+    }
+  };
+
+  const tripRef = doc(db, 'trips', tripId);
+  let tripSnap;
+  try {
+    tripSnap = await withTimeout(getDoc(tripRef), timeoutMs, 'fetchTripForDelete');
+  } catch (error) {
+    if (isIgnorableDeleteError(error)) {
+      await tryDeleteJoinCode(fallbackJoinCode);
+      return;
+    }
+    throw error;
+  }
+
+  if (!tripSnap.exists()) {
+    await tryDeleteJoinCode(fallbackJoinCode);
+    return;
+  }
+
+  const tripData = tripSnap.data() as { ownerUid?: unknown; joinCode?: unknown };
+  const remoteOwnerUid = tripData.ownerUid;
+
+  if (typeof remoteOwnerUid === 'string' && remoteOwnerUid && remoteOwnerUid !== uid) {
+    await withTimeout(
+      updateDoc(tripRef, {
+        memberUids: arrayRemove(uid),
+        updatedAt: Date.now(),
+      }),
+      timeoutMs,
+      'leaveTripOnDelete',
+    );
+    return;
+  }
+
+  const [participantsSnap, expensesSnap, paymentsSnap] = await withTimeout(
+    Promise.all([
+      getDocs(collection(db, 'trips', tripId, 'participants')),
+      getDocs(collection(db, 'trips', tripId, 'expenses')),
+      getDocs(collection(db, 'trips', tripId, 'payments')),
+    ]),
+    timeoutMs,
+    'fetchTripSubcollectionsForDelete',
+  );
+
+  const subcollectionRefs = [
+    ...participantsSnap.docs.map((d) => d.ref),
+    ...expensesSnap.docs.map((d) => d.ref),
+    ...paymentsSnap.docs.map((d) => d.ref),
+  ];
+
+  // Delete subcollections before the parent trip document so Firestore rules' isTripMember(tripId) still succeeds.
+  for (let i = 0; i < subcollectionRefs.length; i += DELETE_BATCH_LIMIT) {
+    const chunk = subcollectionRefs.slice(i, i + DELETE_BATCH_LIMIT);
+    const batch = writeBatch(db);
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await withTimeout(batch.commit(), timeoutMs, 'deleteTripSubcollections');
+  }
+
+  const effectiveJoinCode =
+    typeof tripData.joinCode === 'string' && tripData.joinCode
+      ? tripData.joinCode
+      : fallbackJoinCode;
+  await tryDeleteJoinCode(effectiveJoinCode);
+
+  try {
+    await withTimeout(deleteDoc(tripRef), timeoutMs, 'deleteTrip');
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code !== 'not-found') {
+      throw error;
+    }
+  }
+}
+
 /** Writes a single Outbox operation atomically to Firestore with timeout protection. */
 export async function pushOutboxOperation(
   db: Firestore,
@@ -52,12 +175,20 @@ export async function pushOutboxOperation(
   uid: string,
   timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 ): Promise<void> {
-  const { doc, setDoc } = await import('firebase/firestore');
-  const rawPayload =
+  const rawPayload: Record<string, unknown> =
     operation.payload && typeof operation.payload === 'object'
-      ? ({ ...(operation.payload as Record<string, unknown>) })
+      ? { ...(operation.payload as Record<string, unknown>) }
       : { id: operation.entityId, tripId: operation.tripId };
   const isDelete = operation.action === 'delete';
+
+  if (operation.entityType === 'trip' && isDelete) {
+    const fallbackJoinCode =
+      typeof rawPayload.joinCode === 'string' ? rawPayload.joinCode : undefined;
+    await deleteTripFromCloud(db, operation.entityId, uid, fallbackJoinCode, timeoutMs);
+    return;
+  }
+
+  const { doc, setDoc } = await import('firebase/firestore');
 
   if (operation.entityType === 'trip') {
     const tripPayload = normalizeTripPayload(rawPayload, uid, isDelete);

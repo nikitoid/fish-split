@@ -92,6 +92,21 @@ export async function removeOutboxItems(ids: string[]): Promise<void> {
   await idbDeleteMany('outbox', ids);
 }
 
+export async function removeOutboxByTripId(tripId: string): Promise<void> {
+  const db = await openDB();
+  const tx = db.transaction('outbox', 'readwrite');
+  const store = tx.objectStore('outbox');
+  const allItems = await requestToPromise(store.getAll() as IDBRequest<OutboxOperation[]>);
+
+  for (const item of allItems) {
+    if (item.tripId === tripId) {
+      store.delete(item.id);
+    }
+  }
+
+  await transactionPromise(tx);
+}
+
 export async function markOutboxRetry(id: string): Promise<OutboxOperation | undefined> {
   const existing = await idbGet<OutboxOperation>('outbox', id);
   if (!existing) {
