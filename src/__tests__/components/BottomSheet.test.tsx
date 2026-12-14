@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BottomSheet } from '../../components/BottomSheet';
@@ -34,12 +34,114 @@ function mockMatchMedia(matchesDesktop: boolean, prefersReducedMotion = false) {
   };
 }
 
+function mockVisualViewport(initial: {
+  innerHeight?: number;
+  height?: number;
+  offsetTop?: number;
+  scale?: number;
+} = {}) {
+  const originalInnerHeight = window.innerHeight;
+  const originalVisualViewport = window.visualViewport;
+  const listeners = new Map<string, Set<EventListener>>();
+
+  let innerHeightValue = initial.innerHeight ?? 800;
+  const state = {
+    height: initial.height ?? 800,
+    offsetTop: initial.offsetTop ?? 0,
+    scale: initial.scale ?? 1,
+  };
+
+  Object.defineProperty(window, 'innerHeight', {
+    configurable: true,
+    writable: true,
+    value: innerHeightValue,
+  });
+
+  const viewportMock = {
+    get height() {
+      return state.height;
+    },
+    get offsetTop() {
+      return state.offsetTop;
+    },
+    get scale() {
+      return state.scale;
+    },
+    addEventListener: vi.fn((type: string, listener: EventListener) => {
+      if (!listeners.has(type)) {
+        listeners.set(type, new Set());
+      }
+      listeners.get(type)?.add(listener);
+    }),
+    removeEventListener: vi.fn((type: string, listener: EventListener) => {
+      listeners.get(type)?.delete(listener);
+    }),
+  };
+
+  Object.defineProperty(window, 'visualViewport', {
+    configurable: true,
+    writable: true,
+    value: viewportMock,
+  });
+
+  const emit = (type: 'resize' | 'scroll') => {
+    const event = new Event(type);
+    listeners.get(type)?.forEach((listener) => {
+      listener(event);
+    });
+  };
+
+  const update = (next: {
+    innerHeight?: number;
+    height?: number;
+    offsetTop?: number;
+    scale?: number;
+  }) => {
+    if (typeof next.innerHeight === 'number') {
+      innerHeightValue = next.innerHeight;
+      Object.defineProperty(window, 'innerHeight', {
+        configurable: true,
+        writable: true,
+        value: innerHeightValue,
+      });
+    }
+    if (typeof next.height === 'number') {
+      state.height = next.height;
+    }
+    if (typeof next.offsetTop === 'number') {
+      state.offsetTop = next.offsetTop;
+    }
+    if (typeof next.scale === 'number') {
+      state.scale = next.scale;
+    }
+    emit('resize');
+  };
+
+  const restore = () => {
+    Object.defineProperty(window, 'innerHeight', {
+      configurable: true,
+      writable: true,
+      value: originalInnerHeight,
+    });
+    Object.defineProperty(window, 'visualViewport', {
+      configurable: true,
+      writable: true,
+      value: originalVisualViewport,
+    });
+  };
+
+  return { update, restore };
+}
+
 describe('BottomSheet', () => {
   let restoreMatchMedia: (() => void) | null = null;
+  let restoreViewport: (() => void) | null = null;
 
   afterEach(() => {
     restoreMatchMedia?.();
     restoreMatchMedia = null;
+    restoreViewport?.();
+    restoreViewport = null;
   });
 
   it('рендерит Dialog на десктопе с заголовком, описанием, контентом, sticky-футером и кнопкой закрытия', async () => {
@@ -176,5 +278,109 @@ describe('BottomSheet', () => {
       expect(document.activeElement).toBe(dialog);
     });
     expect(document.activeElement).not.toBe(trigger);
+  });
+
+  it('сбрасывает bottom и maxHeight после закрытия клавиатуры даже при потере фокуса с поля ввода', async () => {
+    const user = userEvent.setup();
+    restoreMatchMedia = mockMatchMedia(false);
+    const viewport = mockVisualViewport({ innerHeight: 800, height: 800, offsetTop: 0, scale: 1 });
+    restoreViewport = viewport.restore;
+
+    render(
+      <BottomSheet isOpen onClose={vi.fn()} title="Новая вылазка">
+        <input type="text" aria-label="Имя рыбака" />
+        <button type="button">Добавить</button>
+      </BottomSheet>,
+    );
+
+    const drawer = document.querySelector('[data-vaul-drawer]') as HTMLElement;
+    expect(drawer).toBeInTheDocument();
+
+    const input = screen.getByLabelText('Имя рыбака');
+    const addButton = screen.getByRole('button', { name: 'Добавить' });
+
+    await user.click(input);
+    expect(document.activeElement).toBe(input);
+
+    // Имитируем пошаговую анимацию открытия виртуальной клавиатуры
+    act(() => {
+      viewport.update({ height: 650 });
+    });
+    act(() => {
+      viewport.update({ height: 500 });
+    });
+    act(() => {
+      viewport.update({ height: 450 });
+    });
+
+    await waitFor(() => {
+      expect(drawer.style.bottom).toBe('350px');
+      expect(drawer.style.maxHeight).toBe(`${Math.floor(450 * 0.92)}px`);
+    });
+    expect(drawer.style.height).toBe('');
+
+    // Нажатие на кнопку переводит фокус с input на button, затем клавиатура закрывается
+    await user.click(addButton);
+    expect(document.activeElement).toBe(addButton);
+
+    act(() => {
+      viewport.update({ height: 800 });
+    });
+
+    await waitFor(() => {
+      expect(drawer.style.bottom).toBe('');
+      expect(drawer.style.maxHeight).toBe('');
+      expect(drawer.style.height).toBe('');
+    });
+  });
+
+  it('не добавляет inline-отступы при синхронном изменении layout и visual viewport (resizes-content)', async () => {
+    restoreMatchMedia = mockMatchMedia(false);
+    const viewport = mockVisualViewport({ innerHeight: 800, height: 800, offsetTop: 0, scale: 1 });
+    restoreViewport = viewport.restore;
+
+    render(
+      <BottomSheet isOpen onClose={vi.fn()} title="Новая вылазка">
+        <input type="text" aria-label="Имя рыбака" />
+      </BottomSheet>,
+    );
+
+    const drawer = document.querySelector('[data-vaul-drawer]') as HTMLElement;
+    expect(drawer).toBeInTheDocument();
+
+    act(() => {
+      viewport.update({ innerHeight: 480, height: 480 });
+    });
+
+    await waitFor(() => {
+      expect(drawer.style.bottom).toBe('');
+      expect(drawer.style.maxHeight).toBe('');
+      expect(drawer.style.height).toBe('');
+    });
+  });
+
+  it('не сдвигает Drawer при pinch-zoom (scale > 1.01)', async () => {
+    restoreMatchMedia = mockMatchMedia(false);
+    const viewport = mockVisualViewport({ innerHeight: 800, height: 800, offsetTop: 0, scale: 1 });
+    restoreViewport = viewport.restore;
+
+    render(
+      <BottomSheet isOpen onClose={vi.fn()} title="Новая вылазка">
+        <input type="text" aria-label="Имя рыбака" />
+      </BottomSheet>,
+    );
+
+    const drawer = document.querySelector('[data-vaul-drawer]') as HTMLElement;
+    expect(drawer).toBeInTheDocument();
+
+    act(() => {
+      viewport.update({ height: 500, scale: 1.5 });
+    });
+
+    await waitFor(() => {
+      expect(drawer.style.bottom).toBe('');
+      expect(drawer.style.maxHeight).toBe('');
+      expect(drawer.style.height).toBe('');
+    });
   });
 });
