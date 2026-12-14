@@ -16,8 +16,10 @@ import {
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 
 describe('shadcn/ui primitives', () => {
@@ -150,5 +152,45 @@ describe('shadcn/ui primitives', () => {
       'transition-[transform,background-color,border-color]',
     );
     expect(interactiveCard).not.toHaveClass('transition-all');
+  });
+
+  it('renders Progress with CSS scaleX transform and transition-transform', () => {
+    render(<Progress value={65} aria-label="Прогресс" />);
+
+    const progressbar = screen.getByRole('progressbar', { name: 'Прогресс' });
+    expect(progressbar).toHaveAttribute('aria-valuenow', '65');
+
+    const indicator = progressbar.firstElementChild;
+    expect(indicator).toBeInTheDocument();
+    expect(indicator).toHaveStyle({ transform: 'scaleX(0.65)' });
+    expect(indicator).toHaveClass('transition-transform');
+  });
+
+  it('renders Tabs with indicatorLayoutId prop and moves [data-slot="tabs-indicator"] on switch', async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <Tabs defaultValue="tab1" indicatorLayoutId="test-tabs">
+        <TabsList>
+          <TabsTrigger value="tab1">Первая</TabsTrigger>
+          <TabsTrigger value="tab2">Вторая</TabsTrigger>
+        </TabsList>
+        <TabsContent value="tab1">Контент 1</TabsContent>
+        <TabsContent value="tab2">Контент 2</TabsContent>
+      </Tabs>,
+    );
+
+    const tab1 = screen.getByRole('tab', { name: 'Первая' });
+    const tab2 = screen.getByRole('tab', { name: 'Вторая' });
+
+    expect(tab1.querySelector('[data-slot="tabs-indicator"]')).toBeInTheDocument();
+    expect(tab2.querySelector('[data-slot="tabs-indicator"]')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot="tabs-indicator"]')).toHaveLength(1);
+
+    await user.click(tab2);
+
+    expect(tab2.querySelector('[data-slot="tabs-indicator"]')).toBeInTheDocument();
+    expect(tab1.querySelector('[data-slot="tabs-indicator"]')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot="tabs-indicator"]')).toHaveLength(1);
+    expect(screen.getByText('Контент 2')).toBeInTheDocument();
   });
 });

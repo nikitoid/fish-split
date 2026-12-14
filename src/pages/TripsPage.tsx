@@ -32,6 +32,7 @@ import { useApp } from '../store/AppContext';
 import type { Trip } from '../types';
 
 const MAX_VISIBLE_AVATARS = 4;
+const MAX_ANIMATED_ITEMS = 8;
 
 function formatDisplayDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
@@ -91,7 +92,7 @@ export function TripsPage() {
     [trips],
   );
 
-  const renderTripCard = (trip: Trip) => {
+  const renderTripCard = (trip: Trip, index: number) => {
     const summary = tripSummaries[trip.id] ?? {
       totalCents: 0,
       participantCount: 0,
@@ -104,74 +105,86 @@ export function TripsPage() {
     const visibleNames = summary.participantNames.slice(0, MAX_VISIBLE_AVATARS);
     const extraCount = Math.max(0, summary.participantNames.length - MAX_VISIBLE_AVATARS);
 
-    return (
-      <AnimatedListItem key={trip.id} className="list-card-optimize">
-        <button
-          type="button"
-          onClick={() => void selectTrip(trip.id)}
-          className="group block w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    const cardButton = (
+      <button
+        type="button"
+        onClick={() => void selectTrip(trip.id)}
+        className="group block w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      >
+        <Card
+          interactive
+          className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40"
         >
-          <Card
-            interactive
-            className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="truncate text-base font-bold text-foreground transition-colors group-hover:text-primary">
-                  {trip.title}
-                </h3>
-                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-                  <Calendar className="size-3.5 text-primary" aria-hidden="true" />
-                  {formatDisplayDate(trip.date)}
-                </span>
-              </div>
-
-              <Badge variant={isCompleted ? 'secondary' : 'teal'} className="shrink-0 py-1">
-                {isCompleted ? 'Завершена' : 'Активная'}
-              </Badge>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xl font-extrabold tracking-tight text-foreground tabular-nums">
-                {formattedTotal}
-              </span>
-
-              {visibleNames.length > 0 ? (
-                <AvatarGroup
-                  aria-label="Участники поездки"
-                  className="*:data-[slot=avatar]:ring-surface-1"
-                >
-                  {visibleNames.map((name, index) => (
-                    <Avatar key={`${trip.id}-${name}-${index}`} size="sm" title={name}>
-                      <AvatarFallback className="bg-primary/12 text-[10px] leading-none font-bold text-primary">
-                        {getInitials(name)}
-                      </AvatarFallback>
-                    </Avatar>
-                  ))}
-                  {extraCount > 0 ? (
-                    <AvatarGroupCount className="size-8 text-[10px] font-bold ring-surface-1">
-                      +{extraCount}
-                    </AvatarGroupCount>
-                  ) : null}
-                </AvatarGroup>
-              ) : null}
-            </div>
-
-            <Separator className="bg-border/70" />
-
-            <div className="flex items-center justify-between gap-2">
-              <Badge variant="amber" className="rounded-lg px-2 font-mono">
-                Код: {trip.joinCode}
-              </Badge>
-
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-                <Users className="size-3.5 text-primary" aria-hidden="true" />
-                {pluralizeParticipants(summary.participantCount)}
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h3 className="truncate text-base font-bold text-foreground transition-colors group-hover:text-primary">
+                {trip.title}
+              </h3>
+              <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                <Calendar className="size-3.5 text-primary" aria-hidden="true" />
+                {formatDisplayDate(trip.date)}
               </span>
             </div>
-          </Card>
-        </button>
-      </AnimatedListItem>
+
+            <Badge variant={isCompleted ? 'secondary' : 'teal'} className="shrink-0 py-1">
+              {isCompleted ? 'Завершена' : 'Активная'}
+            </Badge>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-xl font-extrabold tracking-tight text-foreground tabular-nums">
+              {formattedTotal}
+            </span>
+
+            {visibleNames.length > 0 ? (
+              <AvatarGroup
+                aria-label="Участники поездки"
+                className="*:data-[slot=avatar]:ring-surface-1"
+              >
+                {visibleNames.map((name, avatarIndex) => (
+                  <Avatar key={`${trip.id}-${name}-${avatarIndex}`} size="sm" title={name}>
+                    <AvatarFallback className="bg-primary/12 text-[10px] leading-none font-bold text-primary">
+                      {getInitials(name)}
+                    </AvatarFallback>
+                  </Avatar>
+                ))}
+                {extraCount > 0 ? (
+                  <AvatarGroupCount className="size-8 text-[10px] font-bold ring-surface-1">
+                    +{extraCount}
+                  </AvatarGroupCount>
+                ) : null}
+              </AvatarGroup>
+            ) : null}
+          </div>
+
+          <Separator className="bg-border/70" />
+
+          <div className="flex items-center justify-between gap-2">
+            <Badge variant="amber" className="rounded-lg px-2 font-mono">
+              Код: {trip.joinCode}
+            </Badge>
+
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Users className="size-3.5 text-primary" aria-hidden="true" />
+              {pluralizeParticipants(summary.participantCount)}
+            </span>
+          </div>
+        </Card>
+      </button>
+    );
+
+    if (index < MAX_ANIMATED_ITEMS) {
+      return (
+        <AnimatedListItem key={trip.id} className="list-card-optimize">
+          {cardButton}
+        </AnimatedListItem>
+      );
+    }
+
+    return (
+      <div key={trip.id} className="list-card-optimize">
+        {cardButton}
+      </div>
     );
   };
 

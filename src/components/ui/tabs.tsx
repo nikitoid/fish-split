@@ -1,6 +1,5 @@
 import * as React from 'react';
 import * as TabsPrimitive from '@radix-ui/react-tabs';
-import { motion, useReducedMotion } from 'motion/react';
 import { cn } from '@/lib/utils';
 
 interface TabsContextValue {
@@ -71,7 +70,6 @@ const TabsTrigger = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof TabsPrimitive.Trigger>
 >(({ className, children, ...props }, ref) => {
   const { activeValue, indicatorLayoutId } = React.useContext(TabsContext);
-  const prefersReducedMotion = useReducedMotion();
   const hasAnimatedIndicator = Boolean(indicatorLayoutId);
   const isActive = hasAnimatedIndicator && activeValue === props.value;
 
@@ -87,16 +85,10 @@ const TabsTrigger = React.forwardRef<
       {...props}
     >
       {isActive ? (
-        <motion.span
-          layoutId={indicatorLayoutId}
+        <span
           aria-hidden="true"
           data-slot="tabs-indicator"
-          transition={
-            prefersReducedMotion
-              ? { duration: 0.01 }
-              : { type: 'spring', stiffness: 420, damping: 32 }
-          }
-          className="absolute inset-0 -z-10 rounded-lg bg-surface-1 shadow-elevation-1"
+          className="pointer-events-none absolute inset-0 -z-10 rounded-lg bg-surface-1 shadow-elevation-1 animate-in fade-in-0 duration-150"
         />
       ) : null}
       {children}

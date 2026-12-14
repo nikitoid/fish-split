@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { MotionConfig } from 'motion/react';
+import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Header } from './components/Header';
@@ -140,11 +140,13 @@ function AppShell() {
 
 export function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <AppProvider>
-        <AppShell />
-      </AppProvider>
-    </MotionConfig>
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="user">
+        <AppProvider>
+          <AppShell />
+        </AppProvider>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
 

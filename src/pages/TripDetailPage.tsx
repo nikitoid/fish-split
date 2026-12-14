@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Users,
 } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { m, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -338,7 +338,7 @@ export function TripDetailPage() {
             </TabsList>
 
             <TabsContent value="expenses">
-              <motion.div key="tab-expenses" {...tabPanelAnimation}>
+              <m.div key="tab-expenses" {...tabPanelAnimation}>
                 <ExpenseList
                   expenses={activeExpenses}
                   participants={activeParticipants}
@@ -346,17 +346,17 @@ export function TripDetailPage() {
                   onSelectExpense={openEditExpense}
                   onAddExpenseClick={openCreateExpense}
                 />
-              </motion.div>
+              </m.div>
             </TabsContent>
 
             <TabsContent value="settlement">
-              <motion.div key="tab-settlement" {...tabPanelAnimation}>
+              <m.div key="tab-settlement" {...tabPanelAnimation}>
                 {settlementSection}
-              </motion.div>
+              </m.div>
             </TabsContent>
 
             <TabsContent value="participants">
-              <motion.div key="tab-participants" {...tabPanelAnimation}>
+              <m.div key="tab-participants" {...tabPanelAnimation}>
                 <ParticipantsPanel
                   participants={activeParticipants}
                   expenses={activeExpenses}
@@ -365,7 +365,7 @@ export function TripDetailPage() {
                   onAddParticipant={addParticipant}
                   onRemoveParticipant={removeParticipant}
                 />
-              </motion.div>
+              </m.div>
             </TabsContent>
           </Tabs>
 

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, CheckCircle2, Share2, Users } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -100,13 +99,11 @@ export function SettlementPanel({
                 const checkboxId = `payment-${transfer.paymentId}`;
 
                 return (
-                  <motion.li
-                    layout
-                    transition={{ duration: 0.2 }}
+                  <li
                     key={transfer.paymentId}
                     data-paid={transfer.paid ? 'true' : 'false'}
                     className={cn(
-                      'flex min-h-[56px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-[background-color,border-color,color] duration-200',
+                      'flex min-h-[56px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-colors duration-150',
                       transfer.paid
                         ? 'border-primary/35 bg-primary/8'
                         : 'border-border bg-surface-1 shadow-elevation-1 hover:border-primary/30',
@@ -173,7 +170,7 @@ export function SettlementPanel({
                         {transfer.paid ? 'Оплачено' : 'К оплате'}
                       </Badge>
                     </div>
-                  </motion.li>
+                  </li>
                 );
               })}
             </ul>

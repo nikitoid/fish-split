@@ -2,7 +2,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
-  motion,
+  m,
   useReducedMotion,
   type HTMLMotionProps,
   type Transition,
@@ -37,7 +37,7 @@ export function ScreenTransition({
 
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div
+      <m.div
         key={screenKey}
         initial={
           prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: direction * 24 }
@@ -50,7 +50,7 @@ export function ScreenTransition({
         className={className}
       >
         {children}
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   );
 }
@@ -73,7 +73,7 @@ export function AnimatedList({ className, children, ...props }: AnimatedListProp
   const prefersReducedMotion = useReducedMotion();
 
   return (
-    <motion.div
+    <m.div
       initial={prefersReducedMotion ? false : 'hidden'}
       animate="visible"
       variants={prefersReducedMotion ? undefined : listVariants}
@@ -81,7 +81,7 @@ export function AnimatedList({ className, children, ...props }: AnimatedListProp
       {...props}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -91,15 +91,6 @@ const listItemVariants = {
     opacity: 1,
     y: 0,
     transition: SPRING_TRANSITION,
-  },
-};
-
-const reducedListItemVariants = {
-  hidden: { opacity: 1, y: 0 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: REDUCED_TRANSITION,
   },
 };
 
@@ -113,16 +104,14 @@ export function AnimatedListItem({
   children,
   ...props
 }: AnimatedListItemProps) {
-  const prefersReducedMotion = useReducedMotion();
-
   return (
-    <motion.div
-      variants={prefersReducedMotion ? reducedListItemVariants : listItemVariants}
+    <m.div
+      variants={listItemVariants}
       className={className}
       {...props}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -132,7 +121,7 @@ export interface AnimatedCollapseProps {
   children: React.ReactNode;
 }
 
-/** Collapsible section animating height and opacity with AnimatePresence. */
+/** Collapsible section animating opacity and vertical offset with AnimatePresence. */
 export function AnimatedCollapse({
   isOpen,
   className,
@@ -143,25 +132,24 @@ export function AnimatedCollapse({
   return (
     <AnimatePresence initial={false}>
       {isOpen ? (
-        <motion.div
+        <m.div
           key="collapse-content"
           initial={
-            prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }
+            prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
           }
           animate={
-            prefersReducedMotion ? { opacity: 1 } : { height: 'auto', opacity: 1 }
+            prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }
           }
-          exit={prefersReducedMotion ? { opacity: 0 } : { height: 0, opacity: 0 }}
+          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
           transition={
             prefersReducedMotion
               ? REDUCED_TRANSITION
-              : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+              : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
           }
-          style={{ overflow: 'hidden' }}
           className={className}
         >
           {children}
-        </motion.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );
@@ -179,7 +167,7 @@ export const FloatingActionButton = React.forwardRef<
   const prefersReducedMotion = useReducedMotion();
 
   const button = (
-    <motion.button
+    <m.button
       ref={ref}
       type={type}
       initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.9, y: 12 }}
@@ -193,7 +181,7 @@ export const FloatingActionButton = React.forwardRef<
       {...props}
     >
       {children}
-    </motion.button>
+    </m.button>
   );
 
   if (typeof document === 'undefined') {

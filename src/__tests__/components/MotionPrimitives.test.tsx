@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Plus } from 'lucide-react';
+import { domAnimation, LazyMotion } from 'motion/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AnimatedCollapse,
@@ -102,5 +103,30 @@ describe('MotionPrimitives', () => {
 
     await user.click(fab);
     expect(onClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders all motion primitives cleanly inside strict LazyMotion with domAnimation', () => {
+    render(
+      <LazyMotion features={domAnimation} strict>
+        <ScreenTransition screenKey="trips" direction={1}>
+          <AnimatedList>
+            <AnimatedListItem>
+              <span>Элемент</span>
+            </AnimatedListItem>
+          </AnimatedList>
+          <AnimatedCollapse isOpen>
+            <div>Раскрыто</div>
+          </AnimatedCollapse>
+          <FloatingActionButton onClick={vi.fn()}>
+            <Plus aria-hidden="true" />
+            Создать
+          </FloatingActionButton>
+        </ScreenTransition>
+      </LazyMotion>,
+    );
+
+    expect(screen.getByText('Элемент')).toBeInTheDocument();
+    expect(screen.getByText('Раскрыто')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Создать' })).toBeInTheDocument();
   });
 });

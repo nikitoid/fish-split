@@ -10,6 +10,8 @@ import { formatCents } from '../domain/currency';
 import type { CurrencyCode, Expense, ExpenseCategoryId, Participant } from '../types';
 import { AnimatedList, AnimatedListItem } from './motion/MotionPrimitives';
 
+const MAX_ANIMATED_ITEMS = 8;
+
 const CATEGORY_TONE_CLASSES: Record<ExpenseCategoryId, string> = {
   bait: 'bg-primary/14 text-primary',
   food: 'bg-accent text-accent-foreground',
@@ -104,7 +106,7 @@ export function ExpenseList({
 
   return (
     <AnimatedList className="gap-2.5">
-      {visibleExpenses.map((expense) => {
+      {visibleExpenses.map((expense, index) => {
         const categoryMeta = getCategoryMeta(expense.category);
         const payerName = participantNameById.get(expense.payerId) ?? 'Участник';
         const isPartialSplit =
@@ -113,52 +115,64 @@ export function ExpenseList({
           roundToWhole: expense.amountCents % 100 === 0,
         });
 
-        return (
-          <AnimatedListItem key={expense.id} className="list-card-optimize">
-            <button
-              type="button"
-              onClick={() => onSelectExpense(expense)}
-              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left text-card-foreground shadow-elevation-1 transition-[transform,background-color,border-color] duration-150 hover:border-primary/40 hover:bg-surface-2/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <div className="flex min-w-0 items-start gap-3">
-                <div
-                  className={cn(
-                    'mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl',
-                    CATEGORY_TONE_CLASSES[expense.category] ?? CATEGORY_TONE_CLASSES.other,
-                  )}
-                >
-                  <CategoryIcon category={expense.category} className="size-5" />
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <p className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
-                    {expense.comment}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <Avatar className="size-5 shrink-0" aria-hidden="true">
-                        <AvatarFallback className="bg-primary/12 text-[10px] font-bold text-primary">
-                          {getInitials(payerName)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span className="truncate">Оплатил: {payerName}</span>
-                    </span>
-                    <span aria-hidden="true">•</span>
-                    <span className="whitespace-nowrap">{categoryMeta.label}</span>
-                    {isPartialSplit ? (
-                      <Badge variant="amber" className="whitespace-nowrap px-2 py-0.5">
-                        На {expense.participantIds.length} из {activeParticipants.length}
-                      </Badge>
-                    ) : null}
-                  </div>
-                </div>
+        const button = (
+          <button
+            type="button"
+            onClick={() => onSelectExpense(expense)}
+            className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left text-card-foreground shadow-elevation-1 transition-[transform,background-color,border-color] duration-150 hover:border-primary/40 hover:bg-surface-2/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <div className="flex min-w-0 items-start gap-3">
+              <div
+                className={cn(
+                  'mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl',
+                  CATEGORY_TONE_CLASSES[expense.category] ?? CATEGORY_TONE_CLASSES.other,
+                )}
+              >
+                <CategoryIcon category={expense.category} className="size-5" />
               </div>
 
-              <span className="shrink-0 text-base font-extrabold tracking-tight text-foreground tabular-nums">
-                {formattedAmount}
-              </span>
-            </button>
-          </AnimatedListItem>
+              <div className="flex min-w-0 flex-col gap-1.5">
+                <p className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                  {expense.comment}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <Avatar className="size-5 shrink-0" aria-hidden="true">
+                      <AvatarFallback className="bg-primary/12 text-[10px] font-bold text-primary">
+                        {getInitials(payerName)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="truncate">Оплатил: {payerName}</span>
+                  </span>
+                  <span aria-hidden="true">•</span>
+                  <span className="whitespace-nowrap">{categoryMeta.label}</span>
+                  {isPartialSplit ? (
+                    <Badge variant="amber" className="whitespace-nowrap px-2 py-0.5">
+                      На {expense.participantIds.length} из {activeParticipants.length}
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+
+            <span className="shrink-0 text-base font-extrabold tracking-tight text-foreground tabular-nums">
+              {formattedAmount}
+            </span>
+          </button>
+        );
+
+        if (index < MAX_ANIMATED_ITEMS) {
+          return (
+            <AnimatedListItem key={expense.id} className="list-card-optimize">
+              {button}
+            </AnimatedListItem>
+          );
+        }
+
+        return (
+          <div key={expense.id} className="list-card-optimize">
+            {button}
+          </div>
         );
       })}
     </AnimatedList>
