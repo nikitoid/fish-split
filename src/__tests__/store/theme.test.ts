@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import indexHtml from '../../../index.html?raw';
 import {
   applyTheme,
   DARK_MODE_MEDIA_QUERY,
+  readCachedTheme,
   subscribeToTheme,
+  THEME_STORAGE_KEY,
+  writeCachedTheme,
 } from '../../store/theme';
 
 type MediaChangeListener = (event: MediaQueryListEvent) => void;
@@ -61,6 +65,7 @@ function createMockMatchMedia(initialMatches: boolean) {
 describe('theme', () => {
   beforeEach(() => {
     document.documentElement.classList.remove('dark');
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
     vi.restoreAllMocks();
   });
 
@@ -121,5 +126,76 @@ describe('theme', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(true);
     expect(mock.listenerCount()).toBe(0);
     unsubscribeDark();
+  });
+
+  it('reads and writes cached theme in localStorage safely', () => {
+    expect(readCachedTheme()).toBeNull();
+
+    writeCachedTheme('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(readCachedTheme()).toBe('dark');
+
+    writeCachedTheme('light');
+    expect(readCachedTheme()).toBe('light');
+
+    writeCachedTheme('system');
+    expect(readCachedTheme()).toBe('system');
+
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'invalid-mode');
+    expect(readCachedTheme()).toBeNull();
+
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('storage blocked');
+    });
+
+    expect(readCachedTheme()).toBeNull();
+    expect(() => writeCachedTheme('dark')).not.toThrow();
+  });
+
+  it('applies dark class synchronously from the index.html boot script', () => {
+    const headMatch = indexHtml.match(/<head>([\s\S]*?)<\/head>/);
+    expect(headMatch).not.toBeNull();
+    const scriptMatch = headMatch?.[1].match(/<script>([\s\S]*?)<\/script>/);
+    expect(scriptMatch).not.toBeNull();
+
+    const runBootScript = new Function(scriptMatch![1]);
+
+    // Cached 'dark' activates dark mode even when OS prefers light
+    createMockMatchMedia(false);
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+    document.documentElement.classList.remove('dark');
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    // Cached 'light' disables dark mode even when OS prefers dark
+    createMockMatchMedia(true);
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'light');
+    document.documentElement.classList.add('dark');
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // Cached 'system' follows OS preference (dark -> true, light -> false)
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'system');
+    createMockMatchMedia(true);
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    createMockMatchMedia(false);
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+
+    // Empty or invalid storage falls back to 'system'
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
+    createMockMatchMedia(true);
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'unknown');
+    createMockMatchMedia(false);
+    runBootScript();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 });

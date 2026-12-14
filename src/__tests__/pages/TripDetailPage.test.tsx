@@ -247,4 +247,99 @@ describe('TripDetailPage', () => {
       expect(getCtx().activeBundle?.trip.status).toBe('active');
     });
   });
+
+  it('по умолчанию включает нового участника только в общие траты и уважает снятие галочки', async () => {
+    await seedTripData();
+    const user = userEvent.setup();
+    const { waitUntilReady, getCtx } = renderTripDetailPage();
+    await waitUntilReady();
+
+    await user.click(screen.getByRole('tab', { name: /Участники/i }));
+
+    const sharedCheckbox = screen.getByRole('checkbox', {
+      name: /Включить в общие траты \(1\)/i,
+    });
+    expect(sharedCheckbox).toBeChecked();
+    expect(screen.getByText(/Индивидуальные траты не изменятся/i)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(/Имя нового участника/i), 'Алексей');
+    await user.click(screen.getByRole('button', { name: /^Добавить$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Алексей')).toBeInTheDocument();
+    });
+
+    const alexey = getCtx().activeBundle!.participants.find((p) => p.name === 'Алексей')!;
+    const e1AfterAlexey = getCtx().activeBundle!.expenses.find((e) => e.id === 'e1')!;
+    const e2AfterAlexey = getCtx().activeBundle!.expenses.find((e) => e.id === 'e2')!;
+    expect(e1AfterAlexey.participantIds).toContain(alexey.id);
+    expect(e2AfterAlexey.participantIds).not.toContain(alexey.id);
+
+    // Now uncheck and add Dmitry — should not be added to any expense
+    const updatedSharedCheckbox = screen.getByRole('checkbox', {
+      name: /Включить в общие траты \(1\)/i,
+    });
+    await user.click(updatedSharedCheckbox);
+    expect(updatedSharedCheckbox).not.toBeChecked();
+
+    await user.type(screen.getByLabelText(/Имя нового участника/i), 'Дмитрий');
+    await user.click(screen.getByRole('button', { name: /^Добавить$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Дмитрий')).toBeInTheDocument();
+    });
+
+    const dmitry = getCtx().activeBundle!.participants.find((p) => p.name === 'Дмитрий')!;
+    const e1AfterDmitry = getCtx().activeBundle!.expenses.find((e) => e.id === 'e1')!;
+    const e2AfterDmitry = getCtx().activeBundle!.expenses.find((e) => e.id === 'e2')!;
+    expect(e1AfterDmitry.participantIds).not.toContain(dmitry.id);
+    expect(e2AfterDmitry.participantIds).not.toContain(dmitry.id);
+  });
+
+  it('позволяет массово управлять участием участника в тратах через шторку «Участие в тратах»', async () => {
+    await seedTripData();
+    const user = userEvent.setup();
+    const { waitUntilReady, getCtx } = renderTripDetailPage();
+    await waitUntilReady();
+
+    await user.click(screen.getByRole('tab', { name: /Участники/i }));
+
+    // Антон (p4) участвует в e1, но не в e2 (1 из 2)
+    await user.click(
+      screen.getByRole('button', { name: /Настроить участие в тратах для Антон/i }),
+    );
+    expect(await screen.findByRole('heading', { name: /Участие в тратах/i })).toBeInTheDocument();
+    expect(screen.getByText(/Участвует: 1 из 2/i)).toBeInTheDocument();
+
+    // Выбрать все -> 2 из 2
+    await user.click(screen.getByRole('button', { name: /Выбрать все/i }));
+    expect(screen.getByText(/Участвует: 2 из 2/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Сохранить$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Участие в тратах/i })).not.toBeInTheDocument();
+    });
+    expect(getCtx().activeBundle!.expenses.find((e) => e.id === 'e2')!.participantIds).toContain('p4');
+
+    // Снять все -> 0 из 2 -> Антона можно удалить (т.к. он не плательщик)
+    await user.click(
+      screen.getByRole('button', { name: /Настроить участие в тратах для Антон/i }),
+    );
+    expect(await screen.findByRole('heading', { name: /Участие в тратах/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Снять все/i }));
+    expect(screen.getByText(/Участвует: 0 из 2/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Сохранить$/i }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: /Участие в тратах/i })).not.toBeInTheDocument();
+    });
+
+    const removeAntonButton = screen.getByRole('button', { name: /Удалить участника Антон/i });
+    expect(removeAntonButton).not.toBeDisabled();
+    await user.click(removeAntonButton);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Антон')).not.toBeInTheDocument();
+    });
+  });
 });

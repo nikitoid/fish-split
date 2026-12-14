@@ -1,6 +1,36 @@
 import type { ThemeMode } from '../types';
 
 export const DARK_MODE_MEDIA_QUERY = '(prefers-color-scheme: dark)';
+export const THEME_STORAGE_KEY = 'fishsplit:theme';
+
+function isThemeMode(value: unknown): value is ThemeMode {
+  return value === 'system' || value === 'light' || value === 'dark';
+}
+
+/** Reads the cached theme mode from localStorage synchronously for initial boot. */
+export function readCachedTheme(): ThemeMode | null {
+  if (typeof window === 'undefined') {
+    return null;
+  }
+  try {
+    const stored = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeMode(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Mirrors the active theme mode to localStorage for synchronous boot on next load. */
+export function writeCachedTheme(theme: ThemeMode): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    // Ignore storage quota or privacy-mode errors.
+  }
+}
 
 function getSystemPrefersDark(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {

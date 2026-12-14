@@ -28,7 +28,7 @@ export default defineConfig({
         description: 'Учёт и справедливое распределение трат на рыбацких вылазках',
         lang: 'ru',
         theme_color: '#0f766e',
-        background_color: '#f8fafc',
+        background_color: '#090a0d',
         display: 'standalone',
         start_url: '/',
         icons: [

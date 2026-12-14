@@ -4,6 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   --background: oklch(0.972 0.004 95);
   --foreground: oklch(0.18 0.012 240);
   --surface-1: oklch(0.995 0.002 95);
@@ -46,6 +47,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0.006 250);
   --foreground: oklch(0.955 0.004 95);
   --surface-1: oklch(0.195 0.007 250);

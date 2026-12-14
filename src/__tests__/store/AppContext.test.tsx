@@ -14,7 +14,7 @@ import {
   saveParticipant,
   saveTrip,
 } from '../../storage/localStore';
-import { getPendingOutbox } from '../../storage/outbox';
+import { getPendingOutbox, removeOutboxItems } from '../../storage/outbox';
 import {
   AppProvider,
   useApp,
@@ -27,6 +27,7 @@ import {
   type SyncContextValue,
 } from '../../store/AppContext';
 import { resetFirebaseServicesForTests } from '../../sync/firebaseConfig';
+import { THEME_STORAGE_KEY } from '../../store/theme';
 import type { SyncEngine } from '../../sync/syncEngine';
 import type { Participant, Trip } from '../../types';
 
@@ -71,6 +72,7 @@ describe('AppContext', () => {
     await resetDB();
     resetFirebaseServicesForTests();
     document.documentElement.classList.remove('dark');
+    window.localStorage.removeItem(THEME_STORAGE_KEY);
     Object.defineProperty(navigator, 'onLine', {
       configurable: true,
       writable: true,
@@ -112,6 +114,26 @@ describe('AppContext', () => {
     expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
     expect(getCtx().friendSuggestions.map((item) => item.name)).toEqual(['Иван', 'Пётр']);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('initializes settings.theme synchronously from cached localStorage before hydration and keeps it synced', async () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    expect(getCtx().settings.theme).toBe('dark');
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+
+    await waitUntilReady();
+    // IndexedDB has no saved settings yet, so hydrate() resolves to DEFAULT_APP_SETTINGS ('system') and syncs cache
+    expect(getCtx().settings.theme).toBe('system');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+    await act(async () => {
+      await getCtx().updateSettings({ theme: 'light' });
+    });
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
   });
 
   it('creates trip optimistically in local mode, writes to localStore, outbox, and friendsBook', async () => {
@@ -586,5 +608,125 @@ describe('AppContext', () => {
     expect(dataRenders).toBe(dataRendersBeforeSync);
     expect(actionsRenders).toBe(actionsRendersBeforeSync);
     expect(getActions()).toBe(actionsRefBefore);
+  });
+
+  it('adds participant into shared expenses only when includeInSharedExpenses is true and preserves FIFO outbox order', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    await act(async () => {
+      await getCtx().createTrip({
+        title: 'Ока',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр', 'Сергей'],
+      });
+    });
+
+    const [ivan, petr, sergey] = getCtx().activeBundle!.participants;
+
+    let sharedExpenseId = '';
+    let partialExpenseId = '';
+    await act(async () => {
+      const shared = await getCtx().addExpense({
+        amountCents: 300000,
+        payerId: ivan.id,
+        participantIds: [ivan.id, petr.id, sergey.id],
+        category: 'food',
+        comment: 'Общий шашлык',
+      });
+      sharedExpenseId = shared.id;
+
+      const partial = await getCtx().addExpense({
+        amountCents: 100000,
+        payerId: petr.id,
+        participantIds: [ivan.id, petr.id],
+        category: 'drinks',
+        comment: 'На двоих',
+      });
+      partialExpenseId = partial.id;
+    });
+
+    const existingOutbox = await getPendingOutbox();
+    await removeOutboxItems(existingOutbox.map((op) => op.id));
+
+    let alexeyId = '';
+    await act(async () => {
+      const alexey = await getCtx().addParticipant('Алексей', {
+        includeInSharedExpenses: true,
+      });
+      alexeyId = alexey.id;
+    });
+
+    const bundle = getCtx().activeBundle!;
+    const sharedAfter = bundle.expenses.find((e) => e.id === sharedExpenseId)!;
+    const partialAfter = bundle.expenses.find((e) => e.id === partialExpenseId)!;
+
+    expect(sharedAfter.participantIds).toEqual([ivan.id, petr.id, sergey.id, alexeyId]);
+    expect(partialAfter.participantIds).toEqual([ivan.id, petr.id]);
+
+    const storedShared = await getExpense(sharedExpenseId);
+    expect(storedShared?.participantIds).toEqual([ivan.id, petr.id, sergey.id, alexeyId]);
+
+    const outbox = await getPendingOutbox();
+    const participantOpIndex = outbox.findIndex(
+      (op) => op.entityType === 'participant' && op.entityId === alexeyId,
+    );
+    const expenseOpIndex = outbox.findIndex(
+      (op) => op.entityType === 'expense' && op.entityId === sharedExpenseId,
+    );
+    expect(participantOpIndex).toBeGreaterThanOrEqual(0);
+    expect(expenseOpIndex).toBeGreaterThan(participantOpIndex);
+  });
+
+  it('bulk-updates participant expense participation and protects sole-participant expenses', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    await act(async () => {
+      await getCtx().createTrip({
+        title: 'Ладога',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+    });
+
+    const [ivan, petr] = getCtx().activeBundle!.participants;
+
+    let sharedId = '';
+    let soloPetrId = '';
+    await act(async () => {
+      const shared = await getCtx().addExpense({
+        amountCents: 200000,
+        payerId: ivan.id,
+        participantIds: [ivan.id, petr.id],
+        category: 'fuel',
+        comment: 'Бензин',
+      });
+      sharedId = shared.id;
+
+      const solo = await getCtx().addExpense({
+        amountCents: 50000,
+        payerId: petr.id,
+        participantIds: [petr.id],
+        category: 'bait',
+        comment: 'Блесна',
+      });
+      soloPetrId = solo.id;
+    });
+
+    let changedCount = 0;
+    await act(async () => {
+      changedCount = await getCtx().updateParticipantExpenses(petr.id, []);
+    });
+
+    expect(changedCount).toBe(1);
+
+    const storedShared = await getExpense(sharedId);
+    const storedSolo = await getExpense(soloPetrId);
+    expect(storedShared?.participantIds).toEqual([ivan.id]);
+    expect(storedSolo?.participantIds).toEqual([petr.id]);
+
+    const outbox = await getPendingOutbox();
+    expect(outbox.some((op) => op.entityType === 'expense' && op.entityId === sharedId)).toBe(true);
   });
 });

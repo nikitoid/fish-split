@@ -9,6 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import { resolveExpenseComment } from '../domain/categories';
+import {
+  computeParticipantExpenseUpdates,
+  getSharedExpenseIds,
+} from '../domain/participantExpenses';
 import { makePaymentId } from '../domain/settlement';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import {
@@ -32,6 +36,7 @@ import {
   getTrips,
   saveAppSettings,
   saveExpense,
+  saveExpenses,
   saveParticipant,
   savePayment,
   saveTrip,
@@ -69,7 +74,12 @@ import type {
   TripBundle,
   TripCardSummary,
 } from '../types';
-import { applyTheme, subscribeToTheme } from './theme';
+import {
+  applyTheme,
+  readCachedTheme,
+  subscribeToTheme,
+  writeCachedTheme,
+} from './theme';
 
 export interface CreateTripInput {
   title: string;
@@ -101,6 +111,10 @@ export interface TogglePaymentInput {
   amountCents: number;
 }
 
+export interface AddParticipantOptions {
+  includeInSharedExpenses?: boolean;
+}
+
 export type { TripCardSummary } from '../types';
 
 export type TripSummary = TripCardSummary;
@@ -128,8 +142,9 @@ export interface AppActionsContextValue {
   updateTripStatus: (tripId: string, status: Trip['status']) => Promise<void>;
   deleteTrip: (tripId: string) => Promise<void>;
   selectTrip: (tripId: string | null) => Promise<void>;
-  addParticipant: (name: string) => Promise<Participant>;
+  addParticipant: (name: string, options?: AddParticipantOptions) => Promise<Participant>;
   removeParticipant: (participantId: string) => Promise<void>;
+  updateParticipantExpenses: (participantId: string, selectedExpenseIds: string[]) => Promise<number>;
   addExpense: (input: AddExpenseInput) => Promise<Expense>;
   updateExpense: (input: UpdateExpenseInput) => Promise<Expense>;
   deleteExpense: (expenseId: string) => Promise<void>;
@@ -249,7 +264,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
   const [tripSummaries, setTripSummaries] = useState<Record<string, TripCardSummary>>({});
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   const [activeBundle, setActiveBundle] = useState<TripBundle | null>(null);
-  const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
+  const [settings, setSettings] = useState<AppSettings>(() => ({
+    ...DEFAULT_APP_SETTINGS,
+    theme: readCachedTheme() ?? DEFAULT_APP_SETTINGS.theme,
+  }));
   const [friendSuggestions, setFriendSuggestions] = useState<FriendSuggestion[]>([]);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
     computeSyncStatus({
@@ -362,6 +380,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
           }),
         );
         applyTheme(loadedSettings.theme);
+        writeCachedTheme(loadedSettings.theme);
       } finally {
         if (!cancelled) {
           setIsLoading(false);
@@ -631,7 +650,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
   );
 
   const addParticipant = useCallback(
-    async (rawName: string): Promise<Participant> => {
+    async (rawName: string, options?: AddParticipantOptions): Promise<Participant> => {
       const bundle = activeBundleRef.current;
       if (!bundle) {
         throw new Error('Поездка не выбрана');
@@ -659,9 +678,36 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
         updatedAt: now,
       };
 
+      const previousActiveParticipants = bundle.participants.filter((p) => !p.deleted);
+      const sharedIds = options?.includeInSharedExpenses
+        ? new Set(getSharedExpenseIds(bundle.expenses, previousActiveParticipants))
+        : new Set<string>();
+
+      const updatedExpenses: Expense[] = [];
+      const nextExpenses =
+        sharedIds.size > 0
+          ? sortExpenses(
+              bundle.expenses.map((expense) => {
+                if (expense.deleted || !sharedIds.has(expense.id)) {
+                  return expense;
+                }
+                const nextExpense: Expense = {
+                  ...expense,
+                  participantIds: Array.from(
+                    new Set([...expense.participantIds, participant.id]),
+                  ),
+                  updatedAt: now,
+                };
+                updatedExpenses.push(nextExpense);
+                return nextExpense;
+              }),
+            )
+          : bundle.expenses;
+
       const nextBundle: TripBundle = {
         ...bundle,
         participants: [...bundle.participants, participant],
+        expenses: nextExpenses,
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
@@ -671,6 +717,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       }));
 
       await saveParticipant(participant);
+      if (updatedExpenses.length > 0) {
+        await saveExpenses(updatedExpenses);
+      }
+
       await enqueueOutbox({
         tripId: bundle.trip.id,
         entityType: 'participant',
@@ -680,12 +730,82 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
         createdAt: now,
       });
 
+      for (let i = 0; i < updatedExpenses.length; i += 1) {
+        const expense = updatedExpenses[i];
+        await enqueueOutbox({
+          tripId: bundle.trip.id,
+          entityType: 'expense',
+          entityId: expense.id,
+          action: 'upsert',
+          payload: expense,
+          createdAt: now + i + 1,
+        });
+      }
+
       await recordFriends([name], now);
       const suggestions = await getFriendSuggestions();
       setFriendSuggestions(suggestions);
 
       await refreshOutboxState();
       return participant;
+    },
+    [refreshOutboxState],
+  );
+
+  const updateParticipantExpenses = useCallback(
+    async (participantId: string, selectedExpenseIds: string[]): Promise<number> => {
+      const bundle = activeBundleRef.current;
+      if (!bundle) {
+        throw new Error('Поездка не выбрана');
+      }
+
+      const activeParticipants = bundle.participants.filter((p) => !p.deleted);
+      if (!activeParticipants.some((p) => p.id === participantId)) {
+        throw new Error('Участник не найден');
+      }
+
+      const now = Date.now();
+      const changedExpenses = computeParticipantExpenseUpdates({
+        expenses: bundle.expenses,
+        activeParticipants,
+        participantId,
+        selectedExpenseIds,
+        now,
+      });
+
+      if (changedExpenses.length === 0) {
+        return 0;
+      }
+
+      const changedById = new Map(changedExpenses.map((e) => [e.id, e]));
+      const nextBundle: TripBundle = {
+        ...bundle,
+        expenses: sortExpenses(
+          bundle.expenses.map((expense) => changedById.get(expense.id) ?? expense),
+        ),
+      };
+      activeBundleRef.current = nextBundle;
+      setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
+
+      await saveExpenses(changedExpenses);
+      for (let i = 0; i < changedExpenses.length; i += 1) {
+        const expense = changedExpenses[i];
+        await enqueueOutbox({
+          tripId: bundle.trip.id,
+          entityType: 'expense',
+          entityId: expense.id,
+          action: 'upsert',
+          payload: expense,
+          createdAt: now + i,
+        });
+      }
+
+      await refreshOutboxState();
+      return changedExpenses.length;
     },
     [refreshOutboxState],
   );
@@ -967,6 +1087,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     settingsRef.current = nextSettings;
     setSettings(nextSettings);
     applyTheme(nextSettings.theme);
+    writeCachedTheme(nextSettings.theme);
 
     await saveAppSettings(nextSettings);
   }, []);
@@ -1152,6 +1273,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
         settingsRef.current = payload.settings;
         setSettings(payload.settings);
         applyTheme(payload.settings.theme);
+        writeCachedTheme(payload.settings.theme);
         await saveAppSettings(payload.settings);
         settingsApplied = true;
       }
@@ -1213,6 +1335,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       selectTrip,
       addParticipant,
       removeParticipant,
+      updateParticipantExpenses,
       addExpense,
       updateExpense,
       deleteExpense,
@@ -1233,6 +1356,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       selectTrip,
       addParticipant,
       removeParticipant,
+      updateParticipantExpenses,
       addExpense,
       updateExpense,
       deleteExpense,

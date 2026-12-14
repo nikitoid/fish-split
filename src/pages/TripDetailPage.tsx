@@ -78,6 +78,7 @@ export function TripDetailPage() {
     deleteExpense,
     addParticipant,
     removeParticipant,
+    updateParticipantExpenses,
     togglePaymentStatus,
     updateTripStatus,
     exportTrip,
@@ -335,10 +336,12 @@ export function TripDetailPage() {
               <ParticipantsPanel
                 participants={activeParticipants}
                 expenses={activeExpenses}
+                currency={trip.currency}
                 joinCode={trip.joinCode}
                 friendSuggestions={friendSuggestions}
                 onAddParticipant={addParticipant}
                 onRemoveParticipant={removeParticipant}
+                onUpdateParticipantExpenses={updateParticipantExpenses}
               />
             </section>
           </div>
@@ -391,10 +394,12 @@ export function TripDetailPage() {
                 <ParticipantsPanel
                   participants={activeParticipants}
                   expenses={activeExpenses}
+                  currency={trip.currency}
                   joinCode={trip.joinCode}
                   friendSuggestions={friendSuggestions}
                   onAddParticipant={addParticipant}
                   onRemoveParticipant={removeParticipant}
+                  onUpdateParticipantExpenses={updateParticipantExpenses}
                 />
               </m.div>
             </TabsContent>

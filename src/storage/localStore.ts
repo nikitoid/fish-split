@@ -125,6 +125,20 @@ export async function saveExpense(expense: Expense): Promise<void> {
   await idbPut('expenses', expense);
 }
 
+/** Persists multiple expense records in a single IndexedDB readwrite transaction. */
+export async function saveExpenses(expenses: Expense[]): Promise<void> {
+  if (expenses.length === 0) {
+    return;
+  }
+  const db = await openDB();
+  const tx = db.transaction('expenses', 'readwrite');
+  const store = tx.objectStore('expenses');
+  for (const expense of expenses) {
+    store.put(expense);
+  }
+  await transactionPromise(tx);
+}
+
 export async function getExpense(expenseId: string): Promise<Expense | null> {
   const expense = await idbGet<Expense>('expenses', expenseId);
   return expense ?? null;

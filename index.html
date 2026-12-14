@@ -3,11 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#0f766e" />
     <meta
       name="description"
       content="Fish&Split — учёт и справедливое распределение трат на рыбацких вылазках"
     />
+    <style>
+      html {
+        background-color: #f6f6f2;
+        background-color: oklch(0.972 0.004 95);
+        color-scheme: light;
+      }
+      html.dark {
+        background-color: #090a0d;
+        background-color: oklch(0.145 0.006 250);
+        color-scheme: dark;
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var stored = window.localStorage.getItem('fishsplit:theme');
+          var theme =
+            stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+          var isDark =
+            theme === 'dark' ||
+            (theme === 'system' &&
+              typeof window.matchMedia === 'function' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', isDark);
+        } catch (_e) {}
+      })();
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
