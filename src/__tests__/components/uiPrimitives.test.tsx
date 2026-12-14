@@ -109,6 +109,7 @@ describe('shadcn/ui primitives', () => {
     const alertOverlay = document.querySelector('[data-slot="alert-dialog-overlay"]');
     expect(alertOverlay).toBeInTheDocument();
     expect(alertOverlay).not.toHaveClass('backdrop-blur-[2px]');
+    expect(alertOverlay).toHaveClass('md:backdrop-blur-[2px]');
 
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
