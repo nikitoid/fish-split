@@ -15,6 +15,8 @@ import { getFriendSuggestions, recordFriends } from '../storage/friendsBook';
 import {
   DEFAULT_APP_SETTINGS,
   getAppSettings,
+  getExpensesByTrip,
+  getParticipantsByTrip,
   getTripBundle,
   getTrips,
   saveAppSettings,
@@ -86,8 +88,14 @@ export interface TogglePaymentInput {
   amountCents: number;
 }
 
+export interface TripCardSummary {
+  totalCents: number;
+  participantCount: number;
+}
+
 export interface AppContextValue {
   trips: Trip[];
+  tripSummaries: Record<string, TripCardSummary>;
   activeTripId: string | null;
   activeBundle: TripBundle | null;
   settings: AppSettings;
@@ -191,6 +199,35 @@ function sortExpenses(items: Expense[]): Expense[] {
   });
 }
 
+function computeBundleSummary(bundle: TripBundle): TripCardSummary {
+  return {
+    participantCount: bundle.participants.filter((p) => !p.deleted).length,
+    totalCents: bundle.expenses
+      .filter((e) => !e.deleted)
+      .reduce((sum, item) => sum + item.amountCents, 0),
+  };
+}
+
+async function loadTripSummaries(tripList: Trip[]): Promise<Record<string, TripCardSummary>> {
+  const entries = await Promise.all(
+    tripList.map(async (trip) => {
+      const [participants, expenses] = await Promise.all([
+        getParticipantsByTrip(trip.id),
+        getExpensesByTrip(trip.id),
+      ]);
+      const totalCents = expenses.reduce((sum, item) => sum + item.amountCents, 0);
+      return [
+        trip.id,
+        {
+          totalCents,
+          participantCount: participants.length,
+        },
+      ] as const;
+    }),
+  );
+  return Object.fromEntries(entries);
+}
+
 const AppContext = createContext<AppContextValue | null>(null);
 
 /** Global Local-First store connecting domain logic, IndexedDB storage, theme, and Firebase sync. */
@@ -199,6 +236,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
   const isFirebaseEnabled = isFirebaseConfigured();
 
   const [trips, setTrips] = useState<Trip[]>([]);
+  const [tripSummaries, setTripSummaries] = useState<Record<string, TripCardSummary>>({});
   const [activeTripId, setActiveTripId] = useState<string | null>(null);
   const [activeBundle, setActiveBundle] = useState<TripBundle | null>(null);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_APP_SETTINGS);
@@ -231,8 +269,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
 
   const refreshFromLocalStore = useCallback(async (changedTripId?: string) => {
     const [loadedTrips, count] = await Promise.all([getTrips(), getOutboxCount()]);
+    const loadedSummaries = await loadTripSummaries(loadedTrips);
     tripsRef.current = loadedTrips;
     setTrips(loadedTrips);
+    setTripSummaries(loadedSummaries);
     setPendingCount(count);
 
     const currentTripId = activeTripIdRef.current;
@@ -290,6 +330,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
           getFriendSuggestions(),
           getOutboxCount(),
         ]);
+        const loadedSummaries = await loadTripSummaries(loadedTrips);
 
         if (cancelled) {
           return;
@@ -298,6 +339,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
         tripsRef.current = loadedTrips;
         settingsRef.current = loadedSettings;
         setTrips(loadedTrips);
+        setTripSummaries(loadedSummaries);
         setSettings(loadedSettings);
         setFriendSuggestions(loadedFriends);
         setPendingCount(count);
@@ -359,8 +401,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       return undefined;
     }
     return syncEngine.subscribeUserTripsList((mergedTrips) => {
-      tripsRef.current = sortTrips(mergedTrips.filter((t) => !t.deleted));
-      setTrips(tripsRef.current);
+      const sorted = sortTrips(mergedTrips.filter((t) => !t.deleted));
+      tripsRef.current = sorted;
+      setTrips(sorted);
+      void loadTripSummaries(sorted).then(setTripSummaries);
     });
   }, [authUser, syncEngine]);
 
@@ -369,6 +413,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       return undefined;
     }
     return syncEngine.subscribeTrip(activeTripId, (mergedBundle) => {
+      setTripSummaries((prev) => ({
+        ...prev,
+        [mergedBundle.trip.id]: computeBundleSummary(mergedBundle),
+      }));
       if (activeTripIdRef.current === mergedBundle.trip.id) {
         activeBundleRef.current = mergedBundle;
         setActiveBundle(mergedBundle);
@@ -444,6 +492,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       activeBundleRef.current = bundle;
 
       setTrips(nextTrips);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [tripId]: computeBundleSummary(bundle),
+      }));
       setActiveTripId(tripId);
       setActiveBundle(bundle);
 
@@ -534,6 +586,11 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       const nextTrips = tripsRef.current.filter((t) => t.id !== tripId);
       tripsRef.current = nextTrips;
       setTrips(nextTrips);
+      setTripSummaries((prev) => {
+        const next = { ...prev };
+        delete next[tripId];
+        return next;
+      });
 
       if (activeTripIdRef.current === tripId) {
         activeTripIdRef.current = null;
@@ -593,6 +650,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
 
       await saveParticipant(participant);
       await enqueueOutbox({
@@ -648,6 +709,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
 
       await softDeleteParticipant(participantId, now);
       await enqueueOutbox({
@@ -702,6 +767,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
 
       await saveExpense(expense);
       await enqueueOutbox({
@@ -762,6 +831,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
 
       await saveExpense(updatedExpense);
       await enqueueOutbox({
@@ -794,6 +867,10 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       };
       activeBundleRef.current = nextBundle;
       setActiveBundle(nextBundle);
+      setTripSummaries((prev) => ({
+        ...prev,
+        [bundle.trip.id]: computeBundleSummary(nextBundle),
+      }));
 
       await softDeleteExpense(expenseId, now);
       await enqueueOutbox({
@@ -890,11 +967,13 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     async (code: string): Promise<JoinTripResult> => {
       const result = await syncEngine.joinTripByCode(code);
       const loadedTrips = await getTrips();
+      const loadedSummaries = await loadTripSummaries(loadedTrips);
       tripsRef.current = loadedTrips;
       activeTripIdRef.current = result.tripId;
       activeBundleRef.current = result.bundle;
 
       setTrips(loadedTrips);
+      setTripSummaries(loadedSummaries);
       setActiveTripId(result.tripId);
       setActiveBundle(result.bundle);
 
@@ -930,6 +1009,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
   const value = useMemo<AppContextValue>(
     () => ({
       trips,
+      tripSummaries,
       activeTripId,
       activeBundle,
       settings,
@@ -958,6 +1038,7 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     }),
     [
       trips,
+      tripSummaries,
       activeTripId,
       activeBundle,
       settings,
