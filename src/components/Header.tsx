@@ -13,6 +13,7 @@ export interface HeaderProps {
   onSyncClick?: () => void;
   onOpenSettings: () => void;
   onPreloadSettings?: () => void;
+  hasUpdateAvailable?: boolean;
 }
 
 /** Top sticky navigation bar with brand/back navigation, sync status badge, and settings trigger. */
@@ -25,6 +26,7 @@ export function Header({
   onSyncClick,
   onOpenSettings,
   onPreloadSettings,
+  hasUpdateAvailable = false,
 }: HeaderProps) {
   const headingText = title?.trim() || 'Fish&Split';
 
@@ -79,9 +81,17 @@ export function Header({
             onClick={onOpenSettings}
             onPointerDown={onPreloadSettings}
             onFocus={onPreloadSettings}
-            aria-label="Настройки"
+            aria-label={hasUpdateAvailable ? 'Настройки (доступно обновление)' : 'Настройки'}
+            className="relative"
           >
             <Settings className="size-5" aria-hidden="true" />
+            {hasUpdateAvailable ? (
+              <span
+                aria-hidden="true"
+                data-testid="settings-update-dot"
+                className="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-surface-1"
+              />
+            ) : null}
           </Button>
         </div>
       </div>

@@ -7,6 +7,8 @@ import {
   LogOut,
   Monitor,
   Moon,
+  RefreshCw,
+  Smartphone,
   Sun,
   Upload,
   Wifi,
@@ -41,6 +43,18 @@ const SYNC_LABELS: Record<SyncStatus, string> = {
   error: 'Ошибка связи',
 };
 
+export interface PwaSettingsProps {
+  isInstalled: boolean;
+  canNativeInstall: boolean;
+  isIosInstallAvailable: boolean;
+  needRefresh: boolean;
+  isCheckingForUpdate: boolean;
+  onInstall: () => Promise<void> | void;
+  onOpenIosGuide: () => void;
+  onUpdateApp: () => Promise<void> | void;
+  onCheckForUpdates: () => Promise<void> | void;
+}
+
 export interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -55,6 +69,7 @@ export interface SettingsModalProps {
   tripsCount: number;
   onExportAll: () => Promise<{ filename: string; json: string; tripCount: number }>;
   onImportBackup: (rawText: string) => Promise<ImportBackupResult>;
+  pwa?: PwaSettingsProps;
 }
 
 /** Application settings sheet/dialog: settlement rounding, theme switcher, backup, and cloud account controls. */
@@ -72,11 +87,13 @@ export function SettingsModal({
   tripsCount,
   onExportAll,
   onImportBackup,
+  pwa,
 }: SettingsModalProps) {
   const [isAuthBusy, setIsAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isBackupBusy, setIsBackupBusy] = useState(false);
   const [backupError, setBackupError] = useState<string | null>(null);
+  const [isPwaBusy, setIsPwaBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSignIn = async () => {
@@ -352,6 +369,91 @@ export function SettingsModal({
         </section>
 
         <Separator />
+
+        {pwa ? (
+          <>
+            <section className="flex flex-col gap-2">
+              <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                Приложение
+              </h3>
+              <div className="flex flex-col gap-3 rounded-2xl border border-border bg-surface-2/60 p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                    <Smartphone className="size-4 text-primary" aria-hidden="true" />
+                    {pwa.isInstalled ? 'Установлено как приложение' : 'Открыто в браузере'}
+                  </span>
+                  <Badge variant={pwa.isInstalled ? 'teal' : 'secondary'}>
+                    {pwa.isInstalled ? 'PWA' : 'Веб-версия'}
+                  </Badge>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  {!pwa.isInstalled && pwa.canNativeInstall ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setIsPwaBusy(true);
+                        void Promise.resolve(pwa.onInstall()).finally(() => setIsPwaBusy(false));
+                      }}
+                      disabled={isPwaBusy}
+                      className="w-full"
+                    >
+                      <Download data-icon="inline-start" aria-hidden="true" />
+                      <span>Установить приложение</span>
+                    </Button>
+                  ) : null}
+
+                  {!pwa.isInstalled && !pwa.canNativeInstall && pwa.isIosInstallAvailable ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={pwa.onOpenIosGuide}
+                      className="w-full"
+                    >
+                      <Smartphone data-icon="inline-start" aria-hidden="true" />
+                      <span>Как установить на iPhone/iPad</span>
+                    </Button>
+                  ) : null}
+
+                  {pwa.needRefresh ? (
+                    <Button
+                      type="button"
+                      onClick={() => {
+                        setIsPwaBusy(true);
+                        void Promise.resolve(pwa.onUpdateApp()).finally(() => setIsPwaBusy(false));
+                      }}
+                      disabled={isPwaBusy}
+                      className="w-full"
+                    >
+                      <RefreshCw data-icon="inline-start" aria-hidden="true" />
+                      <span>{isPwaBusy ? 'Обновление...' : 'Обновить до новой версии'}</span>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void pwa.onCheckForUpdates()}
+                      disabled={!isOnline || pwa.isCheckingForUpdate}
+                      className="w-full"
+                    >
+                      <RefreshCw
+                        data-icon="inline-start"
+                        aria-hidden="true"
+                        className={pwa.isCheckingForUpdate ? 'animate-spin' : undefined}
+                      />
+                      <span>
+                        {pwa.isCheckingForUpdate ? 'Проверяем...' : 'Проверить обновления'}
+                      </span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            <Separator />
+          </>
+        ) : null}
 
         <footer className="flex items-center justify-between text-xs text-muted-foreground">
           <span>Fish&amp;Split v0.1.0</span>

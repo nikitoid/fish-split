@@ -1,69 +1,42 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-const mockUpdateServiceWorker = vi.fn<() => Promise<void>>();
-const mockSetNeedRefresh = vi.fn<(value: boolean) => void>();
-const mockSetOfflineReady = vi.fn<(value: boolean) => void>();
-let mockNeedRefreshValue = false;
-let mockOfflineReadyValue = false;
-
-vi.mock('virtual:pwa-register/react', () => ({
-  useRegisterSW: () => ({
-    needRefresh: [mockNeedRefreshValue, mockSetNeedRefresh],
-    offlineReady: [mockOfflineReadyValue, mockSetOfflineReady],
-    updateServiceWorker: mockUpdateServiceWorker,
-  }),
-}));
-
+import { describe, expect, it, vi } from 'vitest';
 import { PwaUpdateBanner } from '../../components/PwaUpdateBanner';
 
 describe('PwaUpdateBanner', () => {
-  beforeEach(() => {
-    mockNeedRefreshValue = false;
-    mockOfflineReadyValue = false;
-    mockUpdateServiceWorker.mockReset().mockResolvedValue(undefined);
-    mockSetNeedRefresh.mockReset();
-    mockSetOfflineReady.mockReset();
-  });
-
-  it('не отображается, когда обновление Service Worker не требуется', () => {
-    mockNeedRefreshValue = false;
-    const { container } = render(<PwaUpdateBanner />);
+  it('не отображается, когда needRefresh=false', () => {
+    const { container } = render(
+      <PwaUpdateBanner needRefresh={false} onUpdate={vi.fn()} onDismiss={vi.fn()} />,
+    );
 
     expect(container).toBeEmptyDOMElement();
     expect(screen.queryByText(/Доступна новая версия Fish&Split/i)).not.toBeInTheDocument();
   });
 
-  it('отображает баннер при наличии нового Service Worker и вызывает обновление по клику', async () => {
+  it('отображает баннер при needRefresh=true и вызывает onUpdate по клику', async () => {
     const user = userEvent.setup();
-    mockNeedRefreshValue = true;
+    const onUpdate = vi.fn().mockResolvedValue(undefined);
 
-    render(<PwaUpdateBanner />);
+    render(<PwaUpdateBanner needRefresh={true} onUpdate={onUpdate} onDismiss={vi.fn()} />);
 
     expect(
       screen.getByRole('region', { name: /Обновление приложения/i }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Доступна новая версия Fish&Split/i)).toBeInTheDocument();
 
-    const updateButton = screen.getByRole('button', { name: 'Обновить' });
-    await user.click(updateButton);
-
-    expect(mockUpdateServiceWorker).toHaveBeenCalledTimes(1);
-    expect(mockUpdateServiceWorker).toHaveBeenCalledWith(true);
+    await user.click(screen.getByRole('button', { name: 'Обновить' }));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
   });
 
-  it('скрывает баннер при нажатии кнопки закрытия', async () => {
+  it('вызывает onDismiss при нажатии кнопки закрытия', async () => {
     const user = userEvent.setup();
-    mockNeedRefreshValue = true;
+    const onDismiss = vi.fn();
 
-    render(<PwaUpdateBanner />);
+    render(<PwaUpdateBanner needRefresh={true} onUpdate={vi.fn()} onDismiss={onDismiss} />);
 
-    const dismissButton = screen.getByRole('button', {
-      name: /Скрыть уведомление об обновлении/i,
-    });
-    await user.click(dismissButton);
-
-    expect(mockSetNeedRefresh).toHaveBeenCalledWith(false);
+    await user.click(
+      screen.getByRole('button', { name: /Скрыть уведомление об обновлении/i }),
+    );
+    expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });

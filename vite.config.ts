@@ -27,6 +27,8 @@ export default defineConfig(({ mode }) => {
         registerType: 'prompt',
         includeManifestIcons: false,
         manifest: {
+          id: '/',
+          scope: '/',
           name: 'Fish&Split',
           short_name: 'Fish&Split',
           description: 'Учёт и справедливое распределение трат на рыбацких вылазках',
@@ -34,6 +36,8 @@ export default defineConfig(({ mode }) => {
           theme_color: '#0f766e',
           background_color: '#090a0d',
           display: 'standalone',
+          orientation: 'portrait-primary',
+          categories: ['finance', 'utilities'],
           start_url: '/',
           icons: [
             {
@@ -58,6 +62,9 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           clientsClaim: true,
+          cleanupOutdatedCaches: true,
+          navigateFallback: '/index.html',
+          navigateFallbackDenylist: [/^\/__/, /\/[^/?]+\.[^/]+$/],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
           globIgnores: isFirebaseConfigured
             ? ['**/node_modules/**/*', 'sw.js', 'workbox-*.js']

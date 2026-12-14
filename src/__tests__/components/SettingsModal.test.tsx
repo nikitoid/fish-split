@@ -229,4 +229,116 @@ describe('SettingsModal', () => {
       expect(onImportBackup).toHaveBeenCalledWith('{"test":true}');
     });
   });
+
+  it('отображает секцию Приложение: установку в веб-версии и iOS-инструкцию', async () => {
+    const user = userEvent.setup();
+    const onInstall = vi.fn().mockResolvedValue(undefined);
+    const onOpenIosGuide = vi.fn();
+    const onCheckForUpdates = vi.fn().mockResolvedValue(undefined);
+
+    const { rerender } = render(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn()}
+        isFirebaseEnabled={false}
+        authUser={null}
+        isOnline={true}
+        syncStatus="local"
+        onSignInGoogle={vi.fn()}
+        onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
+        pwa={{
+          isInstalled: false,
+          canNativeInstall: true,
+          isIosInstallAvailable: false,
+          needRefresh: false,
+          isCheckingForUpdate: false,
+          onInstall,
+          onOpenIosGuide,
+          onUpdateApp: vi.fn(),
+          onCheckForUpdates,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Открыто в браузере')).toBeInTheDocument();
+    expect(screen.getByText('Веб-версия')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Установить приложение/i }));
+    expect(onInstall).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: /Проверить обновления/i }));
+    expect(onCheckForUpdates).toHaveBeenCalledTimes(1);
+
+    rerender(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn()}
+        isFirebaseEnabled={false}
+        authUser={null}
+        isOnline={true}
+        syncStatus="local"
+        onSignInGoogle={vi.fn()}
+        onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
+        pwa={{
+          isInstalled: false,
+          canNativeInstall: false,
+          isIosInstallAvailable: true,
+          needRefresh: false,
+          isCheckingForUpdate: false,
+          onInstall,
+          onOpenIosGuide,
+          onUpdateApp: vi.fn(),
+          onCheckForUpdates,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Как установить на iPhone\/iPad/i }));
+    expect(onOpenIosGuide).toHaveBeenCalledTimes(1);
+  });
+
+  it('отображает статус PWA и кнопку обновления при наличии новой версии', async () => {
+    const user = userEvent.setup();
+    const onUpdateApp = vi.fn().mockResolvedValue(undefined);
+
+    render(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn()}
+        isFirebaseEnabled={false}
+        authUser={null}
+        isOnline={true}
+        syncStatus="local"
+        onSignInGoogle={vi.fn()}
+        onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
+        pwa={{
+          isInstalled: true,
+          canNativeInstall: false,
+          isIosInstallAvailable: false,
+          needRefresh: true,
+          isCheckingForUpdate: false,
+          onInstall: vi.fn(),
+          onOpenIosGuide: vi.fn(),
+          onUpdateApp,
+          onCheckForUpdates: vi.fn(),
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Установлено как приложение')).toBeInTheDocument();
+    expect(screen.getByText('PWA')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Установить приложение/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Обновить до новой версии/i }));
+    expect(onUpdateApp).toHaveBeenCalledTimes(1);
+  });
 });

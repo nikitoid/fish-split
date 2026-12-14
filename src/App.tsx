@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import { Card } from '@/components/ui/card';
@@ -6,8 +6,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Toaster } from '@/components/ui/sonner';
 import { lazyWithPreload, scheduleIdlePreload } from '@/lib/lazyPreload';
 import { Header } from './components/Header';
+import { IosInstallSheet } from './components/IosInstallSheet';
 import { ScreenTransition } from './components/motion/MotionPrimitives';
+import { PwaInstallBanner } from './components/PwaInstallBanner';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
+import type { PwaSettingsProps } from './components/SettingsModal';
+import { usePwaInstall } from './hooks/usePwaInstall';
+import { usePwaUpdate } from './hooks/usePwaUpdate';
 import { TripsPage } from './pages/TripsPage';
 import {
   AppProvider,
@@ -69,12 +74,14 @@ function ConnectedHeader({
   onBack,
   onOpenSettings,
   onPreloadSettings,
+  hasUpdateAvailable,
 }: {
   title: string;
   showBack: boolean;
   onBack: () => void;
   onOpenSettings: () => void;
   onPreloadSettings: () => void;
+  hasUpdateAvailable?: boolean;
 }) {
   const { syncStatus, pendingCount } = useSyncState();
   const { syncNow } = useAppActions();
@@ -89,6 +96,7 @@ function ConnectedHeader({
       onSyncClick={() => void syncNow()}
       onOpenSettings={onOpenSettings}
       onPreloadSettings={onPreloadSettings}
+      hasUpdateAvailable={hasUpdateAvailable}
     />
   );
 }
@@ -121,9 +129,11 @@ function ConnectedJoinTripSheet({
 function ConnectedSettingsModal({
   isOpen,
   onClose,
+  pwa,
 }: {
   isOpen: boolean;
   onClose: () => void;
+  pwa?: PwaSettingsProps;
 }) {
   const { settings, trips } = useAppData();
   const { isFirebaseEnabled, authUser, isOnline, syncStatus } = useSyncState();
@@ -171,21 +181,43 @@ function ConnectedSettingsModal({
         tripsCount={trips.length}
         onExportAll={exportAllData}
         onImportBackup={importBackupJson}
+        pwa={pwa}
       />
     </Suspense>
   );
 }
 
+const OFFLINE_READY_TOAST_KEY = 'fishsplit:pwa-offline-ready-shown';
+
 function AppShell() {
   const { activeTripId, activeBundle, settings } = useAppData();
   const { selectTrip } = useAppActions();
+  const pwaUpdate = usePwaUpdate();
+  const pwaInstall = usePwaInstall();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(false);
+  const [isIosInstallOpen, setIsIosInstallOpen] = useState(false);
   const [pendingJoinCode, setPendingJoinCode] = useState('');
 
   const shouldMountJoin = useMountedOnce(isJoinOpen);
   const shouldMountSettings = useMountedOnce(isSettingsOpen);
+  const shouldMountIosInstall = useMountedOnce(isIosInstallOpen);
+
+  useEffect(() => {
+    if (!pwaUpdate.offlineReady || typeof window === 'undefined') {
+      return;
+    }
+    try {
+      if (window.localStorage.getItem(OFFLINE_READY_TOAST_KEY) === '1') {
+        return;
+      }
+      window.localStorage.setItem(OFFLINE_READY_TOAST_KEY, '1');
+    } catch {
+      // Show toast once in session even if localStorage is restricted.
+    }
+    toast.success('Приложение готово к работе офлайн');
+  }, [pwaUpdate.offlineReady]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -240,6 +272,71 @@ function AppShell() {
     setPendingJoinCode('');
   }, []);
 
+  const handlePwaInstall = useCallback(async () => {
+    if (pwaInstall.canNativeInstall) {
+      const outcome = await pwaInstall.promptInstall();
+      if (outcome === 'accepted') {
+        toast.success('Приложение устанавливается');
+      }
+      return;
+    }
+    if (pwaInstall.isIosInstallAvailable) {
+      setIsIosInstallOpen(true);
+    }
+  }, [pwaInstall]);
+
+  const handleOpenIosGuideFromSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+    setIsIosInstallOpen(true);
+  }, []);
+
+  const handleCloseIosGuide = useCallback(() => {
+    setIsIosInstallOpen(false);
+  }, []);
+
+  const handleCheckForUpdates = useCallback(async () => {
+    try {
+      const result = await pwaUpdate.checkForUpdates();
+      if (result === 'update-available') {
+        toast.info('Найдена новая версия приложения');
+      } else if (result === 'up-to-date') {
+        toast.success('Установлена актуальная версия');
+      } else {
+        toast.info('Проверка обновлений доступна в опубликованной версии');
+      }
+    } catch {
+      toast.error('Не удалось проверить обновления');
+    }
+  }, [pwaUpdate]);
+
+  const pwaSettings = useMemo<PwaSettingsProps>(
+    () => ({
+      isInstalled: pwaInstall.isInstalled,
+      canNativeInstall: pwaInstall.canNativeInstall,
+      isIosInstallAvailable: pwaInstall.isIosInstallAvailable,
+      needRefresh: pwaUpdate.needRefresh,
+      isCheckingForUpdate: pwaUpdate.isCheckingForUpdate,
+      onInstall: handlePwaInstall,
+      onOpenIosGuide: handleOpenIosGuideFromSettings,
+      onUpdateApp: pwaUpdate.updateServiceWorker,
+      onCheckForUpdates: handleCheckForUpdates,
+    }),
+    [
+      handleCheckForUpdates,
+      handleOpenIosGuideFromSettings,
+      handlePwaInstall,
+      pwaInstall.canNativeInstall,
+      pwaInstall.isInstalled,
+      pwaInstall.isIosInstallAvailable,
+      pwaUpdate.isCheckingForUpdate,
+      pwaUpdate.needRefresh,
+      pwaUpdate.updateServiceWorker,
+    ],
+  );
+
+  const showUpdateBanner = pwaUpdate.showUpdateBanner;
+  const showInstallBanner = !showUpdateBanner && pwaInstall.shouldShowBanner;
+
   return (
     <>
       <div vaul-drawer-wrapper="" className="min-h-dvh bg-background text-foreground">
@@ -249,10 +346,23 @@ function AppShell() {
           onBack={handleBack}
           onOpenSettings={handleOpenSettings}
           onPreloadSettings={handlePreloadSettings}
+          hasUpdateAvailable={pwaUpdate.hasHiddenUpdate}
         />
 
         <div className="mx-auto max-w-5xl px-3 sm:px-4">
-          <PwaUpdateBanner className="mt-3" />
+          <PwaUpdateBanner
+            needRefresh={showUpdateBanner}
+            onUpdate={pwaUpdate.updateServiceWorker}
+            onDismiss={pwaUpdate.dismissUpdate}
+            className="mt-3"
+          />
+          <PwaInstallBanner
+            isOpen={showInstallBanner}
+            mode={pwaInstall.canNativeInstall ? 'native' : 'ios'}
+            onInstall={handlePwaInstall}
+            onDismiss={pwaInstall.dismissBanner}
+            className="mt-3"
+          />
         </div>
 
         <main className="mx-auto max-w-5xl overflow-x-clip px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
@@ -283,7 +393,12 @@ function AppShell() {
         <ConnectedSettingsModal
           isOpen={isSettingsOpen}
           onClose={handleCloseSettings}
+          pwa={pwaSettings}
         />
+      ) : null}
+
+      {shouldMountIosInstall ? (
+        <IosInstallSheet isOpen={isIosInstallOpen} onClose={handleCloseIosGuide} />
       ) : null}
 
       <Toaster theme={settings.theme} />

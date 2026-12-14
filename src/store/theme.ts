@@ -2,6 +2,8 @@ import type { ThemeMode } from '../types';
 
 export const DARK_MODE_MEDIA_QUERY = '(prefers-color-scheme: dark)';
 export const THEME_STORAGE_KEY = 'fishsplit:theme';
+export const THEME_COLOR_LIGHT = '#fcfcf9';
+export const THEME_COLOR_DARK = '#15171c';
 
 function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'system' || value === 'light' || value === 'dark';
@@ -50,6 +52,20 @@ export function resolveIsDark(theme: ThemeMode): boolean {
   return getSystemPrefersDark();
 }
 
+/** Synchronizes the `<meta name="theme-color">` content with the active theme polarity. */
+export function syncThemeColorMeta(
+  isDark: boolean,
+  doc: Document | null = typeof document !== 'undefined' ? document : null,
+): void {
+  if (!doc) {
+    return;
+  }
+  const meta = doc.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute('content', isDark ? THEME_COLOR_DARK : THEME_COLOR_LIGHT);
+  }
+}
+
 /** Applies the resolved dark class on the target root element and returns whether dark mode is active. */
 export function applyTheme(
   theme: ThemeMode,
@@ -59,6 +75,8 @@ export function applyTheme(
   if (root) {
     root.classList.toggle('dark', isDark);
   }
+  const doc = root?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+  syncThemeColorMeta(isDark, doc);
   return isDark;
 }
 
@@ -80,6 +98,8 @@ export function subscribeToTheme(
     if (root) {
       root.classList.toggle('dark', event.matches);
     }
+    const doc = root?.ownerDocument ?? (typeof document !== 'undefined' ? document : null);
+    syncThemeColorMeta(event.matches, doc);
     onChange?.(event.matches);
   };
 

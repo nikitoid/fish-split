@@ -5,6 +5,8 @@ import {
   DARK_MODE_MEDIA_QUERY,
   readCachedTheme,
   subscribeToTheme,
+  THEME_COLOR_DARK,
+  THEME_COLOR_LIGHT,
   THEME_STORAGE_KEY,
   writeCachedTheme,
 } from '../../store/theme';
@@ -66,23 +68,36 @@ describe('theme', () => {
   beforeEach(() => {
     document.documentElement.classList.remove('dark');
     window.localStorage.removeItem(THEME_STORAGE_KEY);
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.setAttribute('name', 'theme-color');
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', THEME_COLOR_LIGHT);
     vi.restoreAllMocks();
   });
 
-  it('adds dark class when theme is dark', () => {
+  it('adds dark class and updates theme-color meta when theme is dark', () => {
     const isDark = applyTheme('dark');
 
     expect(isDark).toBe(true);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_DARK,
+    );
   });
 
-  it('removes dark class when theme is light', () => {
+  it('removes dark class and updates theme-color meta when theme is light', () => {
     document.documentElement.classList.add('dark');
 
     const isDark = applyTheme('light');
 
     expect(isDark).toBe(false);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_LIGHT,
+    );
   });
 
   it('follows matchMedia when theme is system and reacts to change events', () => {
@@ -98,10 +113,16 @@ describe('theme', () => {
 
     mock.emitChange(false);
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_LIGHT,
+    );
     expect(onChange).toHaveBeenLastCalledWith(false);
 
     mock.emitChange(true);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_DARK,
+    );
     expect(onChange).toHaveBeenLastCalledWith(true);
 
     unsubscribe();
@@ -169,6 +190,9 @@ describe('theme', () => {
     document.documentElement.classList.remove('dark');
     runBootScript();
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_DARK,
+    );
 
     // Cached 'light' disables dark mode even when OS prefers dark
     createMockMatchMedia(true);
@@ -176,6 +200,9 @@ describe('theme', () => {
     document.documentElement.classList.add('dark');
     runBootScript();
     expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe(
+      THEME_COLOR_LIGHT,
+    );
 
     // Cached 'system' follows OS preference (dark -> true, light -> false)
     window.localStorage.setItem(THEME_STORAGE_KEY, 'system');

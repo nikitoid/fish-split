@@ -68,4 +68,23 @@ describe('Header', () => {
     await user.click(screen.getByRole('button', { name: 'Настройки' }));
     expect(onOpenSettings).toHaveBeenCalledTimes(1);
   });
+
+  it('показывает точку-индикатор и обновлённый aria-label на кнопке Настроек при скрытом обновлении', () => {
+    render(
+      <Header
+        title="Fish&Split"
+        showBack={false}
+        syncStatus="local"
+        pendingCount={0}
+        onOpenSettings={vi.fn()}
+        hasUpdateAvailable
+      />,
+    );
+
+    const settingsBtn = screen.getByRole('button', {
+      name: 'Настройки (доступно обновление)',
+    });
+    expect(settingsBtn).toBeInTheDocument();
+    expect(screen.getByTestId('settings-update-dot')).toBeInTheDocument();
+  });
 });
