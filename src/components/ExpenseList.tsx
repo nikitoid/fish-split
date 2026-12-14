@@ -114,11 +114,11 @@ export function ExpenseList({
         });
 
         return (
-          <AnimatedListItem key={expense.id}>
+          <AnimatedListItem key={expense.id} className="list-card-optimize">
             <button
               type="button"
               onClick={() => onSelectExpense(expense)}
-              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left text-card-foreground shadow-elevation-1 transition-all duration-150 hover:border-primary/40 hover:bg-surface-2/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left text-card-foreground shadow-elevation-1 transition-[transform,background-color,border-color] duration-150 hover:border-primary/40 hover:bg-surface-2/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <div className="flex min-w-0 items-start gap-3">
                 <div

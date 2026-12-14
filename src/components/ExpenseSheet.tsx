@@ -231,7 +231,7 @@ export function ExpenseSheet({
         footer={sheetFooter}
       >
         <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5 rounded-2xl border border-border/80 bg-surface-2/70 p-4 transition-all focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25">
+          <div className="flex flex-col gap-1.5 rounded-2xl border border-border/80 bg-surface-2/70 p-4 transition-[border-color,background-color] focus-within:border-primary focus-within:ring-2 focus-within:ring-ring/25">
             <Label
               htmlFor={amountInputId}
               className="text-xs font-semibold tracking-wide text-muted-foreground uppercase"

@@ -56,7 +56,7 @@ export function BottomSheet({
           <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
 
           {footer ? (
-            <DialogFooter className="shrink-0 border-t border-border bg-surface-1/90 px-5 py-3.5 backdrop-blur-md">
+            <DialogFooter className="shrink-0 border-t border-border bg-surface-1/98 px-5 py-3.5 md:bg-surface-1/90 md:backdrop-blur-md">
               {footer}
             </DialogFooter>
           ) : null}
@@ -93,7 +93,7 @@ export function BottomSheet({
         </div>
 
         {footer ? (
-          <DrawerFooter className="shrink-0 border-t border-border bg-surface-1/90 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md">
+          <DrawerFooter className="shrink-0 border-t border-border bg-surface-1/98 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
             {footer}
           </DrawerFooter>
         ) : null}

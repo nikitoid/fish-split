@@ -27,7 +27,7 @@ export function Header({
   const headingText = title?.trim() || 'Fish&Split';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/80 bg-surface-1/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 border-b border-border/80 bg-surface-1/98 md:bg-surface-1/85 md:backdrop-blur-md pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
           {showBack && onBack ? (

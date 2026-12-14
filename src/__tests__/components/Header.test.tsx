@@ -15,6 +15,10 @@ describe('Header', () => {
       />,
     );
 
+    const header = container.querySelector('header');
+    expect(header).toHaveClass('bg-surface-1/98', 'md:backdrop-blur-md');
+    expect(header).not.toHaveClass('backdrop-blur-md');
+
     const heading = screen.getByRole('heading', { level: 1, name: 'Fish&Split' });
     expect(heading).toHaveClass('truncate');
     expect(heading).toHaveAttribute('title', 'Fish&Split');

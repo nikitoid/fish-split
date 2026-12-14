@@ -145,16 +145,20 @@ body {
   min-height: 100dvh;
   background-color: var(--background);
   color: var(--foreground);
-  overflow-x: hidden;
+  overflow-x: clip;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 .tabular-nums,
 .font-numeric,
 input[type='number'] {
   font-variant-numeric: tabular-nums;
+}
+
+.list-card-optimize {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
 }
 
 @media (prefers-reduced-motion: reduce) {

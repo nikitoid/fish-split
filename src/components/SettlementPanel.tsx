@@ -106,7 +106,7 @@ export function SettlementPanel({
                     key={transfer.paymentId}
                     data-paid={transfer.paid ? 'true' : 'false'}
                     className={cn(
-                      'flex min-h-[56px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-all duration-200',
+                      'flex min-h-[56px] items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 transition-[background-color,border-color,color] duration-200',
                       transfer.paid
                         ? 'border-primary/35 bg-primary/8'
                         : 'border-border bg-surface-1 shadow-elevation-1 hover:border-primary/30',

@@ -105,7 +105,7 @@ export function TripsPage() {
     const extraCount = Math.max(0, summary.participantNames.length - MAX_VISIBLE_AVATARS);
 
     return (
-      <AnimatedListItem key={trip.id}>
+      <AnimatedListItem key={trip.id} className="list-card-optimize">
         <button
           type="button"
           onClick={() => void selectTrip(trip.id)}
@@ -113,7 +113,7 @@ export function TripsPage() {
         >
           <Card
             interactive
-            className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40 group-hover:shadow-elevation-2"
+            className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-col gap-1">

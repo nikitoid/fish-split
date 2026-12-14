@@ -83,7 +83,15 @@ describe('BottomSheet', () => {
 
     expect(screen.getByRole('heading', { name: 'Настройки' })).toBeInTheDocument();
     expect(screen.getByText('Мобильный контент')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Готово' })).toBeInTheDocument();
+
+    const footerButton = screen.getByRole('button', { name: 'Готово' });
+    expect(footerButton).toBeInTheDocument();
+    expect(footerButton.parentElement).toHaveClass('bg-surface-1/98');
+    expect(footerButton.parentElement).not.toHaveClass('backdrop-blur-md');
+
+    const overlay = document.querySelector('[data-vaul-overlay]');
+    expect(overlay).toBeInTheDocument();
+    expect(overlay).not.toHaveClass('backdrop-blur-xs');
 
     const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
     await user.click(closeBtn);

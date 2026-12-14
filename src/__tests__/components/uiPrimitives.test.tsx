@@ -104,6 +104,9 @@ describe('shadcn/ui primitives', () => {
     await user.click(screen.getByRole('button', { name: 'Удалить' }));
     expect(screen.getByRole('alertdialog')).toBeInTheDocument();
     expect(screen.getByText('Удалить трату?')).toBeInTheDocument();
+    const alertOverlay = document.querySelector('[data-slot="alert-dialog-overlay"]');
+    expect(alertOverlay).toBeInTheDocument();
+    expect(alertOverlay).not.toHaveClass('backdrop-blur-[2px]');
 
     await user.click(screen.getByRole('button', { name: 'Подтвердить' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
@@ -133,10 +136,19 @@ describe('shadcn/ui primitives', () => {
 
     const textButton = screen.getByRole('button', { name: 'Добавить' });
     const iconButton = screen.getByRole('button', { name: 'Добавить иконкой' });
+    const interactiveCard = screen.getByTestId('interactive-card');
 
-    expect(textButton).toHaveClass('active:scale-[0.98]');
+    expect(textButton).toHaveClass(
+      'active:scale-[0.98]',
+      'transition-[transform,background-color,border-color,color,opacity]',
+    );
+    expect(textButton).not.toHaveClass('transition-all');
     expect(textButton.querySelector('[data-icon="inline-start"]')).toBeInTheDocument();
     expect(iconButton).toHaveClass('size-11');
-    expect(screen.getByTestId('interactive-card')).toHaveClass('active:scale-[0.98]');
+    expect(interactiveCard).toHaveClass(
+      'active:scale-[0.98]',
+      'transition-[transform,background-color,border-color]',
+    );
+    expect(interactiveCard).not.toHaveClass('transition-all');
   });
 });
