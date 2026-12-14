@@ -44,45 +44,47 @@ export function PwaInstallBanner({
         role="region"
         aria-label="Установка приложения"
         className={cn(
-          'border-primary/25 bg-surface-1 px-3.5 py-2.5 text-foreground shadow-elevation-2',
+          'border-primary/25 bg-surface-1 p-3.5 text-foreground shadow-elevation-2',
           className,
         )}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
-              <Icon className="size-4" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-semibold text-foreground">Установить Fish&amp;Split</p>
-              <p className="text-xs text-muted-foreground">
-                Быстрый запуск с экрана и работа без интернета
-              </p>
-            </div>
+        <div className="grid grid-cols-[auto_1fr_auto] items-start gap-x-3 gap-y-3 sm:flex sm:items-center sm:gap-3">
+          <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary/12 text-primary">
+            <Icon className="size-4" aria-hidden="true" />
+          </span>
+
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold leading-snug text-foreground">
+              Установить Fish&amp;Split
+            </p>
+            <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+              Быстрый запуск с экрана и работа без интернета
+            </p>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <Button
-              type="button"
-              onClick={() => void handleInstall()}
-              disabled={isInstalling}
-            >
-              {mode === 'ios'
-                ? 'Как установить'
-                : isInstalling
-                  ? 'Установка...'
-                  : 'Установить'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={onDismiss}
-              aria-label="Скрыть предложение установки"
-            >
-              <X className="size-4" aria-hidden="true" />
-            </Button>
-          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onDismiss}
+            aria-label="Скрыть предложение установки"
+            className="-mr-1.5 -mt-1.5 shrink-0 text-muted-foreground hover:text-foreground sm:order-4 sm:m-0"
+          >
+            <X className="size-4" aria-hidden="true" />
+          </Button>
+
+          <Button
+            type="button"
+            onClick={() => void handleInstall()}
+            disabled={isInstalling}
+            className="col-span-3 w-full sm:order-3 sm:w-auto sm:shrink-0"
+          >
+            {mode === 'ios'
+              ? 'Как установить'
+              : isInstalling
+                ? 'Установка...'
+                : 'Установить'}
+          </Button>
         </div>
       </Card>
     </AnimatedCollapse>
