@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { PieChart } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -35,7 +35,7 @@ export interface CategoryBreakdownProps {
 }
 
 /** Visualizes trip spending by category with sorted horizontal progress bars and exact labels. */
-export function CategoryBreakdown({
+export const CategoryBreakdown = memo(function CategoryBreakdown({
   expenses,
   currency,
   roundSettlements,
@@ -101,4 +101,4 @@ export function CategoryBreakdown({
       </CardContent>
     </Card>
   );
-}
+});

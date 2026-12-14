@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, CheckCircle2, Share2, Users } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,7 +24,7 @@ export interface SettlementPanelProps {
 }
 
 /** Displays optimal settlement transfers, participant balance breakdown, and share action. */
-export function SettlementPanel({
+export const SettlementPanel = memo(function SettlementPanel({
   bundle,
   roundSettlements,
   onTogglePayment,
@@ -261,4 +261,4 @@ export function SettlementPanel({
       />
     </div>
   );
-}
+});

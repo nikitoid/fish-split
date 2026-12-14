@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Beer, Fish, Flame, Fuel, Package, Plus, Receipt, Utensils } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -54,7 +54,7 @@ export interface ExpenseListProps {
 }
 
 /** Sorted list of trip expenses with category icons, split badges, and tap-to-edit cards. */
-export function ExpenseList({
+export const ExpenseList = memo(function ExpenseList({
   expenses,
   participants,
   currency,
@@ -177,4 +177,4 @@ export function ExpenseList({
       })}
     </AnimatedList>
   );
-}
+});

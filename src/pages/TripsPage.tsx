@@ -28,8 +28,22 @@ import {
   FloatingActionButton,
 } from '../components/motion/MotionPrimitives';
 import { formatCents } from '../domain/currency';
-import { useApp } from '../store/AppContext';
+import { useAppActions, useAppData, useSyncState } from '../store/AppContext';
 import type { Trip } from '../types';
+
+function TripsJoinSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  const { isFirebaseEnabled } = useSyncState();
+  const { joinTrip } = useAppActions();
+
+  return (
+    <JoinTripSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isFirebaseEnabled={isFirebaseEnabled}
+      onJoinTrip={joinTrip}
+    />
+  );
+}
 
 const MAX_VISIBLE_AVATARS = 4;
 const MAX_ANIMATED_ITEMS = 8;
@@ -67,17 +81,8 @@ function getInitials(name: string): string {
 
 /** Main trips list page with active/completed sections, tonal cards, and floating create action. */
 export function TripsPage() {
-  const {
-    trips,
-    tripSummaries,
-    settings,
-    friendSuggestions,
-    isLoading,
-    isFirebaseEnabled,
-    selectTrip,
-    createTrip,
-    joinTrip,
-  } = useApp();
+  const { trips, tripSummaries, settings, friendSuggestions, isLoading } = useAppData();
+  const { selectTrip, createTrip } = useAppActions();
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(false);
@@ -323,12 +328,7 @@ export function TripsPage() {
         onCreateTrip={createTrip}
       />
 
-      <JoinTripSheet
-        isOpen={isJoinOpen}
-        onClose={() => setIsJoinOpen(false)}
-        isFirebaseEnabled={isFirebaseEnabled}
-        onJoinTrip={joinTrip}
-      />
+      <TripsJoinSheet isOpen={isJoinOpen} onClose={() => setIsJoinOpen(false)} />
     </div>
   );
 }

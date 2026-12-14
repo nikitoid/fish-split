@@ -109,19 +109,25 @@ export interface TripCardSummary {
 
 export type TripSummary = TripCardSummary;
 
-export interface AppContextValue {
+export interface SyncContextValue {
+  syncStatus: SyncStatus;
+  pendingCount: number;
+  isOnline: boolean;
+  authUser: AuthUserInfo | null;
+  isFirebaseEnabled: boolean;
+}
+
+export interface AppDataContextValue {
   trips: Trip[];
   tripSummaries: Record<string, TripCardSummary>;
   activeTripId: string | null;
   activeBundle: TripBundle | null;
   settings: AppSettings;
   friendSuggestions: FriendSuggestion[];
-  syncStatus: SyncStatus;
-  pendingCount: number;
-  authUser: AuthUserInfo | null;
-  isOnline: boolean;
   isLoading: boolean;
-  isFirebaseEnabled: boolean;
+}
+
+export interface AppActionsContextValue {
   createTrip: (input: CreateTripInput) => Promise<Trip>;
   updateTripStatus: (tripId: string, status: Trip['status']) => Promise<void>;
   deleteTrip: (tripId: string) => Promise<void>;
@@ -141,6 +147,11 @@ export interface AppContextValue {
   signInGoogle: () => Promise<AuthUserInfo>;
   signOut: () => Promise<void>;
 }
+
+export interface AppContextValue
+  extends AppDataContextValue,
+    SyncContextValue,
+    AppActionsContextValue {}
 
 export interface AppProviderProps {
   children: ReactNode;
@@ -250,7 +261,9 @@ async function loadTripSummaries(tripList: Trip[]): Promise<Record<string, TripC
   return Object.fromEntries(entries);
 }
 
-const AppContext = createContext<AppContextValue | null>(null);
+const SyncContext = createContext<SyncContextValue | null>(null);
+const AppDataContext = createContext<AppDataContextValue | null>(null);
+const AppActionsContext = createContext<AppActionsContextValue | null>(null);
 
 /** Global Local-First store connecting domain logic, IndexedDB storage, theme, and Firebase sync. */
 export function AppProvider({ children, syncEngine: providedSyncEngine }: AppProviderProps) {
@@ -1180,7 +1193,18 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     [refreshFromLocalStore, refreshOutboxState],
   );
 
-  const value = useMemo<AppContextValue>(
+  const syncValue = useMemo<SyncContextValue>(
+    () => ({
+      syncStatus,
+      pendingCount,
+      isOnline,
+      authUser,
+      isFirebaseEnabled,
+    }),
+    [syncStatus, pendingCount, isOnline, authUser, isFirebaseEnabled],
+  );
+
+  const dataValue = useMemo<AppDataContextValue>(
     () => ({
       trips,
       tripSummaries,
@@ -1188,12 +1212,21 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       activeBundle,
       settings,
       friendSuggestions,
-      syncStatus,
-      pendingCount,
-      authUser,
-      isOnline,
       isLoading,
-      isFirebaseEnabled,
+    }),
+    [
+      trips,
+      tripSummaries,
+      activeTripId,
+      activeBundle,
+      settings,
+      friendSuggestions,
+      isLoading,
+    ],
+  );
+
+  const actionsValue = useMemo<AppActionsContextValue>(
+    () => ({
       createTrip,
       updateTripStatus,
       deleteTrip,
@@ -1214,18 +1247,6 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       signOut,
     }),
     [
-      trips,
-      tripSummaries,
-      activeTripId,
-      activeBundle,
-      settings,
-      friendSuggestions,
-      syncStatus,
-      pendingCount,
-      authUser,
-      isOnline,
-      isLoading,
-      isFirebaseEnabled,
       createTrip,
       updateTripStatus,
       deleteTrip,
@@ -1247,14 +1268,49 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     ],
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppActionsContext.Provider value={actionsValue}>
+      <SyncContext.Provider value={syncValue}>
+        <AppDataContext.Provider value={dataValue}>{children}</AppDataContext.Provider>
+      </SyncContext.Provider>
+    </AppActionsContext.Provider>
+  );
 }
 
-/** Returns the global Fish&Split application state and actions. */
-export function useApp(): AppContextValue {
-  const context = useContext(AppContext);
+/** Returns synchronization, network, and Firebase auth state. */
+export function useSyncState(): SyncContextValue {
+  const context = useContext(SyncContext);
   if (!context) {
-    throw new Error('useApp должен вызываться внутри AppProvider');
+    throw new Error('useSyncState должен вызываться внутри AppProvider');
   }
   return context;
+}
+
+/** Returns local-first application data (trips, active bundle, settings, suggestions). */
+export function useAppData(): AppDataContextValue {
+  const context = useContext(AppDataContext);
+  if (!context) {
+    throw new Error('useAppData должен вызываться внутри AppProvider');
+  }
+  return context;
+}
+
+/** Returns memoized application action callbacks. */
+export function useAppActions(): AppActionsContextValue {
+  const context = useContext(AppActionsContext);
+  if (!context) {
+    throw new Error('useAppActions должен вызываться внутри AppProvider');
+  }
+  return context;
+}
+
+/** Returns the combined Fish&Split application state and actions. */
+export function useApp(): AppContextValue {
+  const data = useContext(AppDataContext);
+  const sync = useContext(SyncContext);
+  const actions = useContext(AppActionsContext);
+  if (!data || !sync || !actions) {
+    throw new Error('useApp должен вызываться внутри AppProvider');
+  }
+  return useMemo(() => ({ ...data, ...sync, ...actions }), [data, sync, actions]);
 }

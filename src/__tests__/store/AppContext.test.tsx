@@ -15,8 +15,19 @@ import {
   saveTrip,
 } from '../../storage/localStore';
 import { getPendingOutbox } from '../../storage/outbox';
-import { AppProvider, useApp, type AppContextValue } from '../../store/AppContext';
+import {
+  AppProvider,
+  useApp,
+  useAppActions,
+  useAppData,
+  useSyncState,
+  type AppActionsContextValue,
+  type AppContextValue,
+  type AppDataContextValue,
+  type SyncContextValue,
+} from '../../store/AppContext';
 import { resetFirebaseServicesForTests } from '../../sync/firebaseConfig';
+import type { SyncEngine } from '../../sync/syncEngine';
 import type { Participant, Trip } from '../../types';
 
 function renderWithAppProvider() {
@@ -467,5 +478,113 @@ describe('AppContext', () => {
     expect(getCtx().activeBundle?.trip.title).toBe('Озеро Ильмень (обновлено)');
     expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
     expect(getCtx().friendSuggestions.some((f) => f.name === 'Алексей')).toBe(true);
+  });
+
+  it('isolates SyncContext updates from AppDataContext and AppActionsContext consumers', async () => {
+    const mockSyncEngine: SyncEngine = {
+      getStatus: () => 'local',
+      syncNow: vi.fn(async () => ({
+        status: 'local' as const,
+        syncedCount: 0,
+        pendingCount: 3,
+      })),
+      joinTripByCode: vi.fn(),
+      subscribeTrip: vi.fn(() => () => {}),
+      subscribeUserTripsList: vi.fn(() => () => {}),
+      stopAllSubscriptions: vi.fn(),
+    };
+
+    let dataRenders = 0;
+    let syncRenders = 0;
+    let actionsRenders = 0;
+    let latestData: AppDataContextValue | null = null;
+    let latestSync: SyncContextValue | null = null;
+    let latestActions: AppActionsContextValue | null = null;
+
+    function getData(): AppDataContextValue {
+      if (!latestData) {
+        throw new Error('AppDataContext is not initialized');
+      }
+      return latestData;
+    }
+
+    function getSync(): SyncContextValue {
+      if (!latestSync) {
+        throw new Error('SyncContext is not initialized');
+      }
+      return latestSync;
+    }
+
+    function getActions(): AppActionsContextValue {
+      if (!latestActions) {
+        throw new Error('AppActionsContext is not initialized');
+      }
+      return latestActions;
+    }
+
+    function DataConsumer() {
+      dataRenders += 1;
+      latestData = useAppData();
+      return <div data-testid="data-consumer">{latestData.isLoading ? 'loading' : 'ready'}</div>;
+    }
+
+    function SyncConsumer() {
+      syncRenders += 1;
+      latestSync = useSyncState();
+      return (
+        <div data-testid="sync-consumer">
+          {latestSync.syncStatus}:{latestSync.pendingCount}:{String(latestSync.isOnline)}
+        </div>
+      );
+    }
+
+    function ActionsConsumer() {
+      actionsRenders += 1;
+      latestActions = useAppActions();
+      return <div data-testid="actions-consumer">actions</div>;
+    }
+
+    render(
+      <AppProvider syncEngine={mockSyncEngine}>
+        <DataConsumer />
+        <SyncConsumer />
+        <ActionsConsumer />
+      </AppProvider>,
+    );
+
+    await waitFor(() => {
+      expect(getData().isLoading).toBe(false);
+    });
+
+    const dataRendersBeforeSync = dataRenders;
+    const syncRendersBeforeSync = syncRenders;
+    const actionsRendersBeforeSync = actionsRenders;
+    const actionsRefBefore = getActions();
+
+    await act(async () => {
+      await getActions().syncNow();
+    });
+
+    expect(getSync().pendingCount).toBe(3);
+    expect(syncRenders).toBeGreaterThan(syncRendersBeforeSync);
+    expect(dataRenders).toBe(dataRendersBeforeSync);
+    expect(actionsRenders).toBe(actionsRendersBeforeSync);
+    expect(getActions()).toBe(actionsRefBefore);
+
+    const syncRendersBeforeOffline = syncRenders;
+    act(() => {
+      Object.defineProperty(navigator, 'onLine', {
+        configurable: true,
+        writable: true,
+        value: false,
+      });
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    expect(getSync().isOnline).toBe(false);
+    expect(syncRenders).toBeGreaterThan(syncRendersBeforeOffline);
+    expect(dataRenders).toBe(dataRendersBeforeSync);
+    expect(actionsRenders).toBe(actionsRendersBeforeSync);
+    expect(getActions()).toBe(actionsRefBefore);
   });
 });

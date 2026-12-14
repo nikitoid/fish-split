@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { domAnimation, LazyMotion, MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
@@ -9,28 +9,122 @@ import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SettingsModal } from './components/SettingsModal';
 import { TripDetailPage } from './pages/TripDetailPage';
 import { TripsPage } from './pages/TripsPage';
-import { AppProvider, useApp } from './store/AppContext';
+import {
+  AppProvider,
+  useAppActions,
+  useAppData,
+  useSyncState,
+} from './store/AppContext';
 
-function AppShell() {
+function ConnectedHeader({
+  title,
+  showBack,
+  onBack,
+  onOpenSettings,
+}: {
+  title: string;
+  showBack: boolean;
+  onBack: () => void;
+  onOpenSettings: () => void;
+}) {
+  const { syncStatus, pendingCount } = useSyncState();
+  const { syncNow } = useAppActions();
+
+  return (
+    <Header
+      title={title}
+      showBack={showBack}
+      onBack={onBack}
+      syncStatus={syncStatus}
+      pendingCount={pendingCount}
+      onSyncClick={() => void syncNow()}
+      onOpenSettings={onOpenSettings}
+    />
+  );
+}
+
+function ConnectedJoinTripSheet({
+  isOpen,
+  onClose,
+  initialCode,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  initialCode: string;
+}) {
+  const { isFirebaseEnabled } = useSyncState();
+  const { joinTrip } = useAppActions();
+
+  return (
+    <JoinTripSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      isFirebaseEnabled={isFirebaseEnabled}
+      initialCode={initialCode}
+      onJoinTrip={joinTrip}
+    />
+  );
+}
+
+function ConnectedSettingsModal({
+  isOpen,
+  onClose,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const { settings, trips } = useAppData();
+  const { isFirebaseEnabled, authUser, isOnline, syncStatus } = useSyncState();
   const {
-    trips,
-    activeTripId,
-    activeBundle,
-    settings,
-    syncStatus,
-    pendingCount,
-    authUser,
-    isOnline,
-    isFirebaseEnabled,
-    selectTrip,
-    syncNow,
-    joinTrip,
+    updateSettings,
     exportAllData,
     importBackupJson,
-    updateSettings,
     signInGoogle,
     signOut,
-  } = useApp();
+  } = useAppActions();
+
+  const handleSignInGoogle = useCallback(async () => {
+    try {
+      await signInGoogle();
+      toast.success('Google-аккаунт подключён');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не удалось войти через Google');
+      throw error;
+    }
+  }, [signInGoogle]);
+
+  const handleSignOut = useCallback(async () => {
+    try {
+      await signOut();
+      toast.success('Вы вышли из Google-аккаунта');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
+      throw error;
+    }
+  }, [signOut]);
+
+  return (
+    <SettingsModal
+      isOpen={isOpen}
+      onClose={onClose}
+      settings={settings}
+      onUpdateSettings={updateSettings}
+      isFirebaseEnabled={isFirebaseEnabled}
+      authUser={authUser}
+      isOnline={isOnline}
+      syncStatus={syncStatus}
+      onSignInGoogle={handleSignInGoogle}
+      onSignOut={handleSignOut}
+      tripsCount={trips.length}
+      onExportAll={exportAllData}
+      onImportBackup={importBackupJson}
+    />
+  );
+}
+
+function AppShell() {
+  const { activeTripId, activeBundle, settings } = useAppData();
+  const { selectTrip } = useAppActions();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(false);
@@ -59,37 +153,31 @@ function AppShell() {
 
   const isTripOpen = Boolean(activeTripId && activeBundle);
 
-  const handleSignInGoogle = async () => {
-    try {
-      await signInGoogle();
-      toast.success('Google-аккаунт подключён');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось войти через Google');
-      throw error;
-    }
-  };
+  const handleBack = useCallback(() => {
+    void selectTrip(null);
+  }, [selectTrip]);
 
-  const handleSignOut = async () => {
-    try {
-      await signOut();
-      toast.success('Вы вышли из Google-аккаунта');
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
-      throw error;
-    }
-  };
+  const handleOpenSettings = useCallback(() => {
+    setIsSettingsOpen(true);
+  }, []);
+
+  const handleCloseSettings = useCallback(() => {
+    setIsSettingsOpen(false);
+  }, []);
+
+  const handleCloseJoin = useCallback(() => {
+    setIsJoinOpen(false);
+    setPendingJoinCode('');
+  }, []);
 
   return (
     <>
       <div vaul-drawer-wrapper="" className="min-h-dvh bg-background text-foreground">
-        <Header
+        <ConnectedHeader
           title={isTripOpen && activeBundle ? activeBundle.trip.title : 'Fish&Split'}
           showBack={isTripOpen}
-          onBack={() => void selectTrip(null)}
-          syncStatus={syncStatus}
-          pendingCount={pendingCount}
-          onSyncClick={() => void syncNow()}
-          onOpenSettings={() => setIsSettingsOpen(true)}
+          onBack={handleBack}
+          onOpenSettings={handleOpenSettings}
         />
 
         <div className="mx-auto max-w-5xl px-3 sm:px-4">
@@ -106,31 +194,15 @@ function AppShell() {
         </main>
       </div>
 
-      <JoinTripSheet
+      <ConnectedJoinTripSheet
         isOpen={isJoinOpen}
-        onClose={() => {
-          setIsJoinOpen(false);
-          setPendingJoinCode('');
-        }}
-        isFirebaseEnabled={isFirebaseEnabled}
+        onClose={handleCloseJoin}
         initialCode={pendingJoinCode}
-        onJoinTrip={joinTrip}
       />
 
-      <SettingsModal
+      <ConnectedSettingsModal
         isOpen={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
-        settings={settings}
-        onUpdateSettings={updateSettings}
-        isFirebaseEnabled={isFirebaseEnabled}
-        authUser={authUser}
-        isOnline={isOnline}
-        syncStatus={syncStatus}
-        onSignInGoogle={handleSignInGoogle}
-        onSignOut={handleSignOut}
-        tripsCount={trips.length}
-        onExportAll={exportAllData}
-        onImportBackup={importBackupJson}
+        onClose={handleCloseSettings}
       />
 
       <Toaster theme={settings.theme} />

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { memo, useId, useMemo, useState, type FormEvent } from 'react';
 import { Copy, Plus, Share2, Trash2, UserPlus, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -32,7 +32,7 @@ export async function copyTripInviteLink(joinCode: string): Promise<void> {
 }
 
 /** Trip participant manager, quick friend picker, and join-code invite block. */
-export function ParticipantsPanel({
+export const ParticipantsPanel = memo(function ParticipantsPanel({
   participants,
   expenses,
   joinCode,
@@ -272,4 +272,4 @@ export function ParticipantsPanel({
       </Card>
     </div>
   );
-}
+});

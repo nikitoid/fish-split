@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Calculator,
   Calendar,
@@ -29,7 +29,7 @@ import {
 } from '../components/motion/MotionPrimitives';
 import { formatCents } from '../domain/currency';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { useApp } from '../store/AppContext';
+import { useAppActions, useAppData } from '../store/AppContext';
 import type { Expense } from '../types';
 
 function formatDisplayDate(isoDate: string): string {
@@ -54,10 +54,8 @@ function pluralizeParticipants(count: number): string {
 
 /** Active trip workspace: summary header, expense entry/list, participants, and responsive layout. */
 export function TripDetailPage() {
+  const { activeBundle, settings, friendSuggestions } = useAppData();
   const {
-    activeBundle,
-    settings,
-    friendSuggestions,
     addExpense,
     updateExpense,
     deleteExpense,
@@ -66,7 +64,7 @@ export function TripDetailPage() {
     togglePaymentStatus,
     updateTripStatus,
     exportTrip,
-  } = useApp();
+  } = useAppActions();
 
   const isDesktop = useMediaQuery('(min-width: 1024px)', false);
   const prefersReducedMotion = useReducedMotion();
@@ -90,6 +88,46 @@ export function TripDetailPage() {
     [activeExpenses],
   );
 
+  const openCreateExpense = useCallback(() => {
+    setEditingExpense(null);
+    setIsExpenseSheetOpen(true);
+  }, []);
+
+  const openEditExpense = useCallback((expense: Expense) => {
+    setEditingExpense(expense);
+    setIsExpenseSheetOpen(true);
+  }, []);
+
+  const handleCloseExpenseSheet = useCallback(() => {
+    setIsExpenseSheetOpen(false);
+    setEditingExpense(null);
+  }, []);
+
+  const handleSaveExpense = useCallback(
+    async (payload: ExpenseSheetSavePayload) => {
+      if (editingExpense) {
+        await updateExpense({
+          id: editingExpense.id,
+          ...payload,
+        });
+        toast.success('Трата обновлена');
+        return;
+      }
+
+      await addExpense(payload);
+      toast.success('Трата добавлена');
+    },
+    [addExpense, editingExpense, updateExpense],
+  );
+
+  const handleDeleteExpense = useCallback(
+    async (expenseId: string) => {
+      await deleteExpense(expenseId);
+      toast.success('Трата удалена');
+    },
+    [deleteExpense],
+  );
+
   if (!activeBundle) {
     return null;
   }
@@ -99,35 +137,6 @@ export function TripDetailPage() {
   const formattedTotal = formatCents(totalCents, trip.currency, {
     roundToWhole: totalCents % 100 === 0,
   });
-
-  const openCreateExpense = () => {
-    setEditingExpense(null);
-    setIsExpenseSheetOpen(true);
-  };
-
-  const openEditExpense = (expense: Expense) => {
-    setEditingExpense(expense);
-    setIsExpenseSheetOpen(true);
-  };
-
-  const handleSaveExpense = async (payload: ExpenseSheetSavePayload) => {
-    if (editingExpense) {
-      await updateExpense({
-        id: editingExpense.id,
-        ...payload,
-      });
-      toast.success('Трата обновлена');
-      return;
-    }
-
-    await addExpense(payload);
-    toast.success('Трата добавлена');
-  };
-
-  const handleDeleteExpense = async (expenseId: string) => {
-    await deleteExpense(expenseId);
-    toast.success('Трата удалена');
-  };
 
   const handleToggleTripStatus = async () => {
     const nextStatus = isCompleted ? 'active' : 'completed';
@@ -378,10 +387,7 @@ export function TripDetailPage() {
 
       <ExpenseSheet
         isOpen={isExpenseSheetOpen}
-        onClose={() => {
-          setIsExpenseSheetOpen(false);
-          setEditingExpense(null);
-        }}
+        onClose={handleCloseExpenseSheet}
         currency={trip.currency}
         participants={activeParticipants}
         expense={editingExpense}
