@@ -82,6 +82,11 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+html {
+  scroll-padding-top: calc(4.5rem + env(safe-area-inset-top));
+  scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
 html,
 body {
   margin: 0;

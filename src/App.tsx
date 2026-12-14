@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Header } from './components/Header';
+import { JoinTripSheet } from './components/JoinTripSheet';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SettingsModal } from './components/SettingsModal';
 import { TripDetailPage } from './pages/TripDetailPage';
 import { TripsPage } from './pages/TripsPage';
@@ -19,12 +21,36 @@ function AppShell() {
     isFirebaseEnabled,
     selectTrip,
     syncNow,
+    joinTrip,
     updateSettings,
     signInGoogle,
     signOut,
   } = useApp();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isJoinOpen, setIsJoinOpen] = useState(false);
+  const [pendingJoinCode, setPendingJoinCode] = useState('');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    const url = new URL(window.location.href);
+    const rawJoin = url.searchParams.get('join');
+    if (!rawJoin) {
+      return;
+    }
+
+    const normalized = rawJoin.trim().toUpperCase().replace(/\s+/g, '');
+    url.searchParams.delete('join');
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+
+    if (normalized) {
+      setPendingJoinCode(normalized);
+      setIsJoinOpen(true);
+    }
+  }, []);
 
   const isTripOpen = Boolean(activeTripId && activeBundle);
 
@@ -60,9 +86,24 @@ function AppShell() {
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
+      <div className="mx-auto max-w-5xl px-3 sm:px-4">
+        <PwaUpdateBanner className="mt-3" />
+      </div>
+
       <main className="mx-auto max-w-5xl px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
         {isTripOpen && activeBundle ? <TripDetailPage /> : <TripsPage />}
       </main>
+
+      <JoinTripSheet
+        isOpen={isJoinOpen}
+        onClose={() => {
+          setIsJoinOpen(false);
+          setPendingJoinCode('');
+        }}
+        isFirebaseEnabled={isFirebaseEnabled}
+        initialCode={pendingJoinCode}
+        onJoinTrip={joinTrip}
+      />
 
       <SettingsModal
         isOpen={isSettingsOpen}

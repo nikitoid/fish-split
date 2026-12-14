@@ -200,7 +200,7 @@ export function SettingsModal({
                 type="button"
                 onClick={() => void handleSignIn()}
                 disabled={isAuthBusy || !isOnline}
-                className="w-full"
+                className="w-full whitespace-normal text-center"
               >
                 <LogIn className="h-4 w-4" aria-hidden="true" />
                 <span>

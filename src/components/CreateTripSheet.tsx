@@ -229,7 +229,7 @@ export function CreateTripSheet({
                     type="button"
                     onClick={() => handleRemoveParticipant(name)}
                     aria-label={`Удалить участника ${name}`}
-                    className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-teal-700 transition-colors hover:bg-teal-200/70 dark:text-teal-300 dark:hover:bg-teal-800"
+                    className="-my-1 -mr-1.5 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-teal-700 transition-colors hover:bg-teal-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-teal-300 dark:hover:bg-teal-800"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>

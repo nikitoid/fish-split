@@ -134,7 +134,7 @@ export function ParticipantsPanel({
               type="button"
               variant="outline"
               onClick={() => void handleCopyInvite()}
-              className="whitespace-nowrap"
+              className="max-w-full whitespace-normal text-left sm:whitespace-nowrap"
             >
               <Copy className="h-4 w-4" aria-hidden="true" />
               <span>Скопировать ссылку приглашения</span>
