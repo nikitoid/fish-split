@@ -50,7 +50,7 @@ describe('CategoryBreakdown', () => {
       />,
     );
 
-    expect(screen.getByText('Прикормка и наживка')).toBeInTheDocument();
+    expect(screen.getByText('Рыбалка')).toBeInTheDocument();
     expect(screen.getByText('1 500 ₽')).toBeInTheDocument();
     expect(screen.getByText('75%')).toBeInTheDocument();
 
@@ -58,7 +58,7 @@ describe('CategoryBreakdown', () => {
     expect(screen.getByText('500 ₽')).toBeInTheDocument();
     expect(screen.getByText('25%')).toBeInTheDocument();
 
-    expect(screen.queryByText('Снасти')).not.toBeInTheDocument();
+    expect(screen.queryByText('Кальян')).not.toBeInTheDocument();
     expect(screen.queryByText('Еда и шашлык')).not.toBeInTheDocument();
 
     const progressBars = screen.getAllByRole('progressbar');

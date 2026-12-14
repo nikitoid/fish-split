@@ -5,7 +5,7 @@ import { Header } from '../../components/Header';
 
 describe('Header', () => {
   it('на главном экране показывает заголовок бренда и текстовый статус синхронизации', () => {
-    render(
+    const { container } = render(
       <Header
         title="Fish&Split"
         showBack={false}
@@ -19,6 +19,10 @@ describe('Header', () => {
     expect(heading).toHaveClass('truncate');
     expect(heading).toHaveAttribute('title', 'Fish&Split');
 
+    const brandIcon = container.querySelector('img[src="/pwa-192x192.png"]');
+    expect(brandIcon).toBeInTheDocument();
+    expect(brandIcon).toHaveAttribute('aria-hidden', 'true');
+
     expect(screen.queryByRole('button', { name: 'Назад к списку поездок' })).not.toBeInTheDocument();
 
     const syncLabel = screen.getByText('Локально');
@@ -30,7 +34,7 @@ describe('Header', () => {
     const onBack = vi.fn();
     const onOpenSettings = vi.fn();
 
-    render(
+    const { container } = render(
       <Header
         title="Завершающая вылазка на озеро"
         showBack
@@ -40,6 +44,8 @@ describe('Header', () => {
         onOpenSettings={onOpenSettings}
       />,
     );
+
+    expect(container.querySelector('img[src="/pwa-192x192.png"]')).not.toBeInTheDocument();
 
     const heading = screen.getByRole('heading', {
       level: 1,

@@ -1,4 +1,5 @@
 import * as React from 'react';
+import { createPortal } from 'react-dom';
 import {
   AnimatePresence,
   motion,
@@ -177,7 +178,7 @@ export const FloatingActionButton = React.forwardRef<
 >(({ className, type = 'button', children, ...props }, ref) => {
   const prefersReducedMotion = useReducedMotion();
 
-  return (
+  const button = (
     <motion.button
       ref={ref}
       type={type}
@@ -194,5 +195,11 @@ export const FloatingActionButton = React.forwardRef<
       {children}
     </motion.button>
   );
+
+  if (typeof document === 'undefined') {
+    return button;
+  }
+
+  return createPortal(button, document.body);
 });
 FloatingActionButton.displayName = 'FloatingActionButton';

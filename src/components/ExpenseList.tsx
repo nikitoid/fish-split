@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Anchor, Beer, Fish, Fuel, Package, Plus, Receipt, Utensils } from 'lucide-react';
+import { Beer, Fish, Flame, Fuel, Package, Plus, Receipt, Utensils } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,7 +36,7 @@ export function CategoryIcon({ category, className = 'size-4' }: CategoryIconPro
     case 'fuel':
       return <Fuel className={className} aria-hidden="true" />;
     case 'gear':
-      return <Anchor className={className} aria-hidden="true" />;
+      return <Flame className={className} aria-hidden="true" />;
     case 'other':
     default:
       return <Package className={className} aria-hidden="true" />;

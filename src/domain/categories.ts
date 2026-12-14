@@ -10,8 +10,8 @@ export interface CategoryMeta {
 export const EXPENSE_CATEGORIES: readonly CategoryMeta[] = [
   {
     id: 'bait',
-    label: 'Прикормка и наживка',
-    description: 'Черви, опарыш, мотыль, бойлы, прикормочные смеси',
+    label: 'Рыбалка',
+    description: 'Прикормка, наживка, снасти, крючки, леска',
     icon: 'Fish',
   },
   {
@@ -34,9 +34,9 @@ export const EXPENSE_CATEGORIES: readonly CategoryMeta[] = [
   },
   {
     id: 'gear',
-    label: 'Снасти',
-    description: 'Крючки, леска, грузила, кормушки, садок',
-    icon: 'Anchor',
+    label: 'Кальян',
+    description: 'Табак, уголь, колба, мундштуки',
+    icon: 'Flame',
   },
   {
     id: 'other',

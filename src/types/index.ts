@@ -1,11 +1,11 @@
 export type CurrencyCode = 'RUB' | 'USD' | 'EUR' | 'KZT' | 'BYN';
 
 export type ExpenseCategoryId =
-  | 'bait'      // Прикормка и наживка
+  | 'bait'      // Рыбалка
   | 'food'      // Еда и шашлык
   | 'drinks'    // Пиво и напитки
   | 'fuel'      // Бензин и дорога
-  | 'gear'      // Снасти
+  | 'gear'      // Кальян
   | 'other';    // Прочее
 
 export interface Participant {

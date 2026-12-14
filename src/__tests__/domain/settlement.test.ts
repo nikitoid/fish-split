@@ -37,15 +37,15 @@ const makeExpense = (
 describe('categories domain', () => {
   it('defines all 6 fishing trip categories and resolves comments', () => {
     expect(EXPENSE_CATEGORIES).toHaveLength(6);
-    expect(getCategoryMeta('bait').label).toBe('Прикормка и наживка');
+    expect(getCategoryMeta('bait').label).toBe('Рыбалка');
     expect(getCategoryMeta('food').label).toBe('Еда и шашлык');
     expect(getCategoryMeta('drinks').label).toBe('Пиво и напитки');
     expect(getCategoryMeta('fuel').label).toBe('Бензин и дорога');
-    expect(getCategoryMeta('gear').label).toBe('Снасти');
+    expect(getCategoryMeta('gear').label).toBe('Кальян');
     expect(getCategoryMeta('other').label).toBe('Прочее');
 
     expect(resolveExpenseComment('  Опарыш и черви  ', 'bait')).toBe('Опарыш и черви');
-    expect(resolveExpenseComment('   ', 'bait')).toBe('Прикормка и наживка');
+    expect(resolveExpenseComment('   ', 'bait')).toBe('Рыбалка');
     expect(resolveExpenseComment('', 'drinks')).toBe('Пиво и напитки');
   });
 });

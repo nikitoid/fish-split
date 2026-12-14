@@ -1,4 +1,4 @@
-import { ArrowLeft, Fish, Settings } from 'lucide-react';
+import { ArrowLeft, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import type { SyncStatus } from '../types';
@@ -42,9 +42,14 @@ export function Header({
               <ArrowLeft className="size-5" aria-hidden="true" />
             </Button>
           ) : (
-            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-elevation-2 ring-1 ring-inset ring-white/15">
-              <Fish className="size-6" aria-hidden="true" />
-            </div>
+            <img
+              src="/pwa-192x192.png"
+              alt=""
+              aria-hidden="true"
+              width={40}
+              height={40}
+              className="size-10 shrink-0 rounded-xl object-cover shadow-elevation-2 ring-1 ring-inset ring-white/15"
+            />
           )}
 
           <h1

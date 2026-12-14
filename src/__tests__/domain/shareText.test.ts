@@ -64,7 +64,7 @@ describe('shareText domain', () => {
     expect(text).toContain('1 026 ₽');
     expect(text).toContain('Иван → Пётр: 513 ₽');
     expect(text).toContain('оплачено');
-    expect(text).toContain('Прикормка и наживка');
+    expect(text).toContain('Рыбалка');
     expect(text).toContain('Пиво и напитки');
   });
 

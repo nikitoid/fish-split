@@ -14,7 +14,7 @@ function Avatar({
       data-slot="avatar"
       data-size={size}
       className={cn(
-        'group/avatar relative flex size-10 shrink-0 select-none overflow-hidden rounded-full data-[size=lg]:size-12 data-[size=sm]:size-8',
+        'group/avatar relative flex size-10 shrink-0 select-none overflow-hidden rounded-full bg-surface-1 data-[size=lg]:size-12 data-[size=sm]:size-8',
         className,
       )}
       {...props}
@@ -72,7 +72,7 @@ function AvatarGroup({ className, ...props }: React.ComponentProps<'div'>) {
     <div
       data-slot="avatar-group"
       className={cn(
-        'group/avatar-group flex items-center [&>*:not(:first-child)]:-ml-2 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background',
+        'group/avatar-group flex items-center [&>*:not(:first-child)]:-ml-1 *:data-[slot=avatar]:ring-2 *:data-[slot=avatar]:ring-background',
         className,
       )}
       {...props}

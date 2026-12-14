@@ -93,7 +93,7 @@ function AppShell() {
           <PwaUpdateBanner className="mt-3" />
         </div>
 
-        <main className="mx-auto max-w-5xl px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
+        <main className="mx-auto max-w-5xl overflow-x-clip px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
           <ScreenTransition
             screenKey={isTripOpen && activeBundle ? `trip-${activeBundle.trip.id}` : 'trips'}
             direction={isTripOpen ? 1 : -1}

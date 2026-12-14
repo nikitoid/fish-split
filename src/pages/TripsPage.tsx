@@ -137,16 +137,19 @@ export function TripsPage() {
               </span>
 
               {visibleNames.length > 0 ? (
-                <AvatarGroup aria-label="Участники поездки">
+                <AvatarGroup
+                  aria-label="Участники поездки"
+                  className="*:data-[slot=avatar]:ring-surface-1"
+                >
                   {visibleNames.map((name, index) => (
                     <Avatar key={`${trip.id}-${name}-${index}`} size="sm" title={name}>
-                      <AvatarFallback className="bg-primary/12 text-[11px] font-bold text-primary">
+                      <AvatarFallback className="bg-primary/12 text-[10px] leading-none font-bold text-primary">
                         {getInitials(name)}
                       </AvatarFallback>
                     </Avatar>
                   ))}
                   {extraCount > 0 ? (
-                    <AvatarGroupCount className="size-8 text-[11px] font-bold">
+                    <AvatarGroupCount className="size-8 text-[10px] font-bold ring-surface-1">
                       +{extraCount}
                     </AvatarGroupCount>
                   ) : null}

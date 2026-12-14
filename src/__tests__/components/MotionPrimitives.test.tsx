@@ -87,15 +87,18 @@ describe('MotionPrimitives', () => {
     const onClick = vi.fn();
 
     render(
-      <FloatingActionButton onClick={onClick}>
-        <Plus aria-hidden="true" />
-        Новая вылазка
-      </FloatingActionButton>,
+      <ScreenTransition screenKey="trips" direction={1}>
+        <FloatingActionButton onClick={onClick}>
+          <Plus aria-hidden="true" />
+          Новая вылазка
+        </FloatingActionButton>
+      </ScreenTransition>,
     );
 
     const fab = screen.getByRole('button', { name: 'Новая вылазка' });
     expect(fab).toHaveAttribute('type', 'button');
     expect(fab).toHaveClass('min-h-[56px]');
+    expect(fab.parentElement).toBe(document.body);
 
     await user.click(fab);
     expect(onClick).toHaveBeenCalledTimes(1);

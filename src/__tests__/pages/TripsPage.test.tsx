@@ -243,7 +243,7 @@ describe('TripsPage', () => {
     expect(await screen.findByText('Прошлая рыбалка')).toBeInTheDocument();
   });
 
-  it('открывает CreateTripSheet, позволяет выбрать валюту, добавить участника вручную и из подсказок друзей и создаёт поездку', async () => {
+  it('открывает CreateTripSheet без выбора валюты (всегда RUB), позволяет добавить участника вручную и из подсказок друзей и создаёт поездку', async () => {
     await recordFriends(['Алексей', 'Дмитрий'], 2000);
     const user = userEvent.setup();
     const { waitUntilReady, getCtx } = renderTripsPage();
@@ -252,9 +252,10 @@ describe('TripsPage', () => {
     await user.click(screen.getByRole('button', { name: /Новая вылазка/i }));
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /EUR/i })).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Название поездки/i), 'Выезд на Волгу');
-    await user.click(screen.getByRole('radio', { name: /EUR/i }));
 
     await user.type(screen.getByLabelText(/Имя участника/i), 'Сергей');
     await user.click(screen.getByRole('button', { name: /Добавить участника/i }));
@@ -269,7 +270,7 @@ describe('TripsPage', () => {
 
     expect(getCtx().trips).toHaveLength(1);
     expect(getCtx().trips[0].title).toBe('Выезд на Волгу');
-    expect(getCtx().trips[0].currency).toBe('EUR');
+    expect(getCtx().trips[0].currency).toBe('RUB');
     expect(getCtx().activeTripId).toBe(getCtx().trips[0].id);
     expect(getCtx().activeBundle?.participants.map((p) => p.name)).toEqual(['Сергей', 'Алексей']);
   });

@@ -58,7 +58,7 @@ describe('fullFlow integration', () => {
     await user.click(screen.getByRole('button', { name: /Добавить трату/i }));
     await user.type(screen.getByLabelText(/Сумма/i), '300');
     await user.click(screen.getByRole('button', { name: 'Иван' }));
-    await user.click(screen.getByRole('button', { name: /Прикормка и наживка/i }));
+    await user.click(screen.getByRole('button', { name: /Рыбалка/i }));
     await user.click(screen.getByRole('button', { name: /^Добавить трату$/i }));
 
     expect((await screen.findAllByText('300 ₽')).length).toBeGreaterThanOrEqual(1);

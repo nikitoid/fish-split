@@ -4,10 +4,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { CURRENCY_LIST } from '../domain/currency';
 import type { CreateTripInput } from '../store/AppContext';
-import type { CurrencyCode, FriendSuggestion, Trip } from '../types';
+import type { FriendSuggestion, Trip } from '../types';
 import { BottomSheet } from './BottomSheet';
 
 export interface CreateTripSheetProps {
@@ -25,7 +23,7 @@ function normalizeName(value: string): string {
   return value.trim().replace(/\s+/g, ' ');
 }
 
-/** Bottom sheet form for creating a new fishing trip with currency and quick friend selection. */
+/** Bottom sheet form for creating a new fishing trip with quick friend selection. */
 export function CreateTripSheet({
   isOpen,
   onClose,
@@ -35,12 +33,10 @@ export function CreateTripSheet({
   const formId = useId();
   const titleId = useId();
   const dateId = useId();
-  const currencyLabelId = useId();
   const participantId = useId();
 
   const [title, setTitle] = useState('');
   const [date, setDate] = useState(getTodayDateString);
-  const [currency, setCurrency] = useState<CurrencyCode>('RUB');
   const [participantInput, setParticipantInput] = useState('');
   const [participants, setParticipants] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +46,6 @@ export function CreateTripSheet({
     if (isOpen) {
       setTitle('');
       setDate(getTodayDateString());
-      setCurrency('RUB');
       setParticipantInput('');
       setParticipants([]);
       setError(null);
@@ -126,7 +121,7 @@ export function CreateTripSheet({
       await onCreateTrip({
         title: cleanedTitle,
         date,
-        currency,
+        currency: 'RUB',
         participantNames: finalParticipants,
       });
       onClose();
@@ -144,7 +139,7 @@ export function CreateTripSheet({
       isOpen={isOpen}
       onClose={onClose}
       title="Новая вылазка"
-      description="Укажите название, валюту и компанию рыбаков"
+      description="Укажите название, дату и компанию рыбаков"
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" onClick={onClose}>
@@ -179,33 +174,6 @@ export function CreateTripSheet({
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />
-        </div>
-
-        <div className="flex flex-col gap-1.5">
-          <Label id={currencyLabelId}>Валюта</Label>
-          <ToggleGroup
-            type="single"
-            value={currency}
-            onValueChange={(value) => {
-              if (value) {
-                setCurrency(value as CurrencyCode);
-              }
-            }}
-            aria-labelledby={currencyLabelId}
-            className="grid w-full grid-cols-5"
-          >
-            {CURRENCY_LIST.map((item) => (
-              <ToggleGroupItem
-                key={item.code}
-                value={item.code}
-                aria-label={`${item.code} (${item.symbol}) — ${item.name}`}
-                className="flex min-w-0 items-center justify-center gap-1 px-1.5 text-xs font-bold"
-              >
-                <span>{item.symbol}</span>
-                <span>{item.code}</span>
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
         </div>
 
         <div className="flex flex-col gap-2">
