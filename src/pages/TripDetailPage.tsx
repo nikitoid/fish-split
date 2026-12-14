@@ -14,9 +14,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CategoryBreakdown } from '../components/CategoryBreakdown';
 import { ExpenseList } from '../components/ExpenseList';
 import { ExpenseSheet, type ExpenseSheetSavePayload } from '../components/ExpenseSheet';
 import { ParticipantsPanel, copyTripInviteLink } from '../components/ParticipantsPanel';
+import { SettlementPanel } from '../components/SettlementPanel';
 import { formatCents } from '../domain/currency';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useApp } from '../store/AppContext';
@@ -46,12 +48,14 @@ function pluralizeParticipants(count: number): string {
 export function TripDetailPage() {
   const {
     activeBundle,
+    settings,
     friendSuggestions,
     addExpense,
     updateExpense,
     deleteExpense,
     addParticipant,
     removeParticipant,
+    togglePaymentStatus,
     updateTripStatus,
   } = useApp();
 
@@ -131,22 +135,19 @@ export function TripDetailPage() {
     }
   };
 
-  const settlementPlaceholder = (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Calculator className="h-4 w-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-          <span>Расчёт долгов</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-2 text-sm text-muted-foreground">
-        <p>
-          Учтено трат: <strong className="text-foreground tabular-nums">{activeExpenses.length}</strong>{' '}
-          на общую сумму <strong className="text-foreground tabular-nums">{formattedTotal}</strong>.
-        </p>
-        <p>Подробная схема переводов и разбивка по категориям будут доступны в блоке расчётов.</p>
-      </CardContent>
-    </Card>
+  const settlementSection = (
+    <div className="space-y-4">
+      <SettlementPanel
+        bundle={activeBundle}
+        roundSettlements={settings.roundSettlements}
+        onTogglePayment={togglePaymentStatus}
+      />
+      <CategoryBreakdown
+        expenses={activeExpenses}
+        currency={trip.currency}
+        roundSettlements={settings.roundSettlements}
+      />
+    </div>
   );
 
   return (
@@ -267,7 +268,7 @@ export function TripDetailPage() {
             </section>
           </div>
 
-          <div className="lg:col-span-5">{settlementPlaceholder}</div>
+          <div className="lg:col-span-5">{settlementSection}</div>
         </div>
       ) : (
         <>
@@ -297,7 +298,7 @@ export function TripDetailPage() {
               />
             </TabsContent>
 
-            <TabsContent value="settlement">{settlementPlaceholder}</TabsContent>
+            <TabsContent value="settlement">{settlementSection}</TabsContent>
 
             <TabsContent value="participants">
               <ParticipantsPanel

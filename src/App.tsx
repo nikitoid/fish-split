@@ -1,20 +1,11 @@
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
-import { Switch } from '@/components/ui/switch';
-import { BottomSheet } from './components/BottomSheet';
 import { Header } from './components/Header';
+import { SettingsModal } from './components/SettingsModal';
 import { TripDetailPage } from './pages/TripDetailPage';
 import { TripsPage } from './pages/TripsPage';
 import { AppProvider, useApp } from './store/AppContext';
-import type { ThemeMode } from './types';
-
-const THEME_OPTIONS: Array<{ value: ThemeMode; label: string }> = [
-  { value: 'system', label: 'Системная' },
-  { value: 'light', label: 'Светлая' },
-  { value: 'dark', label: 'Тёмная' },
-];
 
 function AppShell() {
   const {
@@ -23,14 +14,39 @@ function AppShell() {
     settings,
     syncStatus,
     pendingCount,
+    authUser,
+    isOnline,
+    isFirebaseEnabled,
     selectTrip,
     syncNow,
     updateSettings,
+    signInGoogle,
+    signOut,
   } = useApp();
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const isTripOpen = Boolean(activeTripId && activeBundle);
+
+  const handleSignInGoogle = async () => {
+    try {
+      await signInGoogle();
+      toast.success('Google-аккаунт подключён');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не удалось войти через Google');
+      throw error;
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut();
+      toast.success('Вы вышли из Google-аккаунта');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
+      throw error;
+    }
+  };
 
   return (
     <div className="min-h-dvh bg-background text-foreground">
@@ -48,47 +64,18 @@ function AppShell() {
         {isTripOpen && activeBundle ? <TripDetailPage /> : <TripsPage />}
       </main>
 
-      <BottomSheet
+      <SettingsModal
         isOpen={isSettingsOpen}
         onClose={() => setIsSettingsOpen(false)}
-        title="Настройки"
-        description="Тема оформления и формат расчётов"
-      >
-        <div className="space-y-4">
-          <div>
-            <p className="mb-2 text-sm font-medium text-foreground">
-              Тема оформления
-            </p>
-            <div className="grid grid-cols-3 gap-2">
-              {THEME_OPTIONS.map((option) => {
-                const isSelected = settings.theme === option.value;
-                return (
-                  <Button
-                    key={option.value}
-                    type="button"
-                    variant={isSelected ? 'default' : 'outline'}
-                    onClick={() => void updateSettings({ theme: option.value })}
-                    aria-pressed={isSelected}
-                  >
-                    {option.label}
-                  </Button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="flex min-h-[44px] items-center justify-between gap-3 rounded-xl border border-border bg-muted/60 px-3.5 py-2.5">
-            <Label htmlFor="round-settlements-switch" className="cursor-pointer">
-              Округлять переводы до целых
-            </Label>
-            <Switch
-              id="round-settlements-switch"
-              checked={settings.roundSettlements}
-              onCheckedChange={(checked) => void updateSettings({ roundSettlements: checked })}
-            />
-          </div>
-        </div>
-      </BottomSheet>
+        settings={settings}
+        onUpdateSettings={updateSettings}
+        isFirebaseEnabled={isFirebaseEnabled}
+        authUser={authUser}
+        isOnline={isOnline}
+        syncStatus={syncStatus}
+        onSignInGoogle={handleSignInGoogle}
+        onSignOut={handleSignOut}
+      />
 
       <Toaster theme={settings.theme} />
     </div>
