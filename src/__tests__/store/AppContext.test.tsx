@@ -1,5 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createFullExport, parseBackupJson, serializeBackup } from '../../storage/backup';
 import { resetDB } from '../../storage/db';
 import { recordFriends } from '../../storage/friendsBook';
 import {
@@ -376,5 +377,95 @@ describe('AppContext', () => {
 
     const outbox = await getPendingOutbox();
     expect(outbox.some((op) => op.entityType === 'trip' && op.entityId === tripId && op.action === 'delete')).toBe(true);
+  });
+
+  it('exports single trip and full backup, and imports with LWW merging, friends, and settings', async () => {
+    const { getCtx, waitUntilReady } = renderWithAppProvider();
+    await waitUntilReady();
+
+    let tripId = '';
+    await act(async () => {
+      const trip = await getCtx().createTrip({
+        title: 'Озеро Ильмень',
+        currency: 'RUB',
+        participantNames: ['Иван', 'Пётр'],
+      });
+      tripId = trip.id;
+    });
+
+    const [ivan, petr] = getCtx().activeBundle!.participants;
+    await act(async () => {
+      await getCtx().addExpense({
+        amountCents: 120000,
+        payerId: ivan.id,
+        participantIds: [ivan.id, petr.id],
+        category: 'food',
+        comment: 'Уха',
+      });
+    });
+
+    const singleExport = await getCtx().exportTrip(tripId);
+    expect(singleExport.filename).toMatch(/^fishsplit-trip-ozero-ilmen-.*\.json$/);
+    const parsedSingle = parseBackupJson(singleExport.json);
+    expect(parsedSingle.scope).toBe('trip');
+
+    const fullExport = await getCtx().exportAllData();
+    expect(fullExport.tripCount).toBe(1);
+    expect(fullExport.filename).toMatch(/^fishsplit-backup-.*\.json$/);
+    const parsedFull = parseBackupJson(fullExport.json);
+    expect(parsedFull.scope).toBe('all');
+
+    const newerExistingTrip = {
+      ...getCtx().activeBundle!.trip,
+      title: 'Озеро Ильмень (обновлено)',
+      updatedAt: Date.now() + 10_000,
+    };
+    const mergedExistingBundle = {
+      ...getCtx().activeBundle!,
+      trip: newerExistingTrip,
+    };
+
+    const brandNewBundle = {
+      trip: {
+        id: 'imported-trip-2',
+        title: 'Ладога',
+        date: '2026-09-01',
+        currency: 'RUB' as const,
+        status: 'completed' as const,
+        joinCode: 'LDG999',
+        createdAt: 5000,
+        updatedAt: 5000,
+      },
+      participants: [
+        { id: 'imp-p1', tripId: 'imported-trip-2', name: 'Алексей', createdAt: 5000, updatedAt: 5000 },
+      ],
+      expenses: [],
+      payments: [],
+    };
+
+    const importJson = serializeBackup(
+      createFullExport({
+        trips: [mergedExistingBundle, brandNewBundle],
+        friends: [{ name: 'Алексей', lastUsedAt: 6000, usageCount: 4 }],
+        settings: { roundSettlements: false, theme: 'dark' },
+      }),
+    );
+
+    let importResult: Awaited<ReturnType<AppContextValue['importBackupJson']>> | undefined;
+    await act(async () => {
+      importResult = await getCtx().importBackupJson(importJson);
+    });
+
+    expect(importResult).toMatchObject({
+      scope: 'all',
+      addedTrips: 1,
+      mergedTrips: 1,
+      totalTrips: 2,
+      settingsApplied: true,
+    });
+    expect(getCtx().trips).toHaveLength(2);
+    expect(getCtx().activeBundle?.trip.title).toBe('Озеро Ильмень (обновлено)');
+    expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
+    expect(getCtx().friendSuggestions.some((f) => f.name === 'Алексей')).toBe(true);
   });
 });

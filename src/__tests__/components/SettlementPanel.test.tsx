@@ -189,6 +189,10 @@ describe('SettlementPanel', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Поделиться итогами/i }));
+    const shareTextButton = await screen.findByRole('button', {
+      name: /Поделиться текстом/i,
+    });
+    await user.click(shareTextButton);
 
     await waitFor(() => {
       expect(shareMock).toHaveBeenCalledTimes(1);
@@ -222,6 +226,10 @@ describe('SettlementPanel', () => {
     );
 
     await user.click(screen.getByRole('button', { name: /Поделиться итогами/i }));
+    const shareTextButton = await screen.findByRole('button', {
+      name: /Поделиться текстом/i,
+    });
+    await user.click(shareTextButton);
 
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(1);

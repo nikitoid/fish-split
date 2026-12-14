@@ -72,6 +72,55 @@ export async function recordFriends(names: string[], now = Date.now()): Promise<
   await idbPutMany('friends', toSave);
 }
 
+/** Merges imported friend suggestions into the local friends book without losing usage history. */
+export async function mergeFriendSuggestions(
+  incoming: FriendSuggestion[],
+): Promise<number> {
+  if (incoming.length === 0) {
+    return 0;
+  }
+
+  const existingRecords = await idbGetAll<FriendRecord>('friends');
+  const mergedByKey = new Map<string, FriendRecord>(
+    existingRecords.map((record) => [record.normalizedName, record]),
+  );
+
+  let touchedCount = 0;
+  for (const item of incoming) {
+    const cleaned = cleanName(item.name);
+    if (!cleaned) {
+      continue;
+    }
+    const key = normalizeNameKey(cleaned);
+    const incomingUsage = Math.max(1, Math.round(item.usageCount || 1));
+    const incomingLastUsed = Number.isFinite(item.lastUsedAt) ? item.lastUsedAt : Date.now();
+
+    const existing = mergedByKey.get(key);
+    if (existing) {
+      mergedByKey.set(key, {
+        normalizedName: key,
+        name: pickDisplayName(existing.name, cleaned),
+        usageCount: Math.max(existing.usageCount, incomingUsage),
+        lastUsedAt: Math.max(existing.lastUsedAt, incomingLastUsed),
+      });
+    } else {
+      mergedByKey.set(key, {
+        normalizedName: key,
+        name: cleaned,
+        usageCount: incomingUsage,
+        lastUsedAt: incomingLastUsed,
+      });
+    }
+    touchedCount += 1;
+  }
+
+  if (touchedCount > 0) {
+    await idbPutMany('friends', Array.from(mergedByKey.values()));
+  }
+
+  return touchedCount;
+}
+
 export async function getFriendSuggestions(
   excludeNames: string[] = [],
 ): Promise<FriendSuggestion[]> {

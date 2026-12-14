@@ -13,6 +13,7 @@ import { AppProvider, useApp } from './store/AppContext';
 
 function AppShell() {
   const {
+    trips,
     activeTripId,
     activeBundle,
     settings,
@@ -24,6 +25,8 @@ function AppShell() {
     selectTrip,
     syncNow,
     joinTrip,
+    exportAllData,
+    importBackupJson,
     updateSettings,
     signInGoogle,
     signOut,
@@ -125,6 +128,9 @@ function AppShell() {
         syncStatus={syncStatus}
         onSignInGoogle={handleSignInGoogle}
         onSignOut={handleSignOut}
+        tripsCount={trips.length}
+        onExportAll={exportAllData}
+        onImportBackup={importBackupJson}
       />
 
       <Toaster theme={settings.theme} />

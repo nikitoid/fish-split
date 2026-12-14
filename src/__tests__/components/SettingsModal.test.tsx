@@ -1,12 +1,30 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SettingsModal } from '../../components/SettingsModal';
+import * as fileTransferModule from '../../lib/fileTransfer';
 import type { AppSettings } from '../../types';
 
 const DEFAULT_SETTINGS: AppSettings = {
   roundSettlements: true,
   theme: 'system',
+};
+
+const DEFAULT_BACKUP_PROPS = {
+  tripsCount: 2,
+  onExportAll: vi.fn().mockResolvedValue({
+    filename: 'fishsplit-backup-2026-08-12.json',
+    json: '{"format":"fishsplit-backup","version":1,"scope":"all","trips":[]}',
+    tripCount: 2,
+  }),
+  onImportBackup: vi.fn().mockResolvedValue({
+    scope: 'all' as const,
+    addedTrips: 1,
+    mergedTrips: 0,
+    totalTrips: 1,
+    importedFriendsCount: 2,
+    settingsApplied: false,
+  }),
 };
 
 describe('SettingsModal', () => {
@@ -27,6 +45,10 @@ describe('SettingsModal', () => {
     });
   });
 
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('переключает округление переводов и тему оформления', async () => {
     const user = userEvent.setup();
     const onUpdateSettings = vi.fn().mockResolvedValue(undefined);
@@ -43,6 +65,7 @@ describe('SettingsModal', () => {
         syncStatus="local"
         onSignInGoogle={vi.fn()}
         onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
       />,
     );
 
@@ -77,6 +100,7 @@ describe('SettingsModal', () => {
         syncStatus="local"
         onSignInGoogle={vi.fn()}
         onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
       />,
     );
 
@@ -108,6 +132,7 @@ describe('SettingsModal', () => {
         syncStatus="synced"
         onSignInGoogle={onSignInGoogle}
         onSignOut={vi.fn()}
+        {...DEFAULT_BACKUP_PROPS}
       />,
     );
 
@@ -140,6 +165,7 @@ describe('SettingsModal', () => {
         syncStatus="synced"
         onSignInGoogle={vi.fn()}
         onSignOut={onSignOut}
+        {...DEFAULT_BACKUP_PROPS}
       />,
     );
 
@@ -148,5 +174,59 @@ describe('SettingsModal', () => {
 
     await user.click(screen.getByRole('button', { name: /Выйти/i }));
     expect(onSignOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('экспортирует все вылазки и импортирует JSON-файл в разделе резервного копирования', async () => {
+    const user = userEvent.setup();
+    const downloadSpy = vi.spyOn(fileTransferModule, 'downloadJsonFile').mockImplementation(() => {});
+    const onExportAll = vi.fn().mockResolvedValue({
+      filename: 'fishsplit-backup-2026-08-12.json',
+      json: '{"format":"fishsplit-backup","version":1,"scope":"all","trips":[]}',
+      tripCount: 2,
+    });
+    const onImportBackup = vi.fn().mockResolvedValue({
+      scope: 'all' as const,
+      addedTrips: 1,
+      mergedTrips: 0,
+      totalTrips: 1,
+      importedFriendsCount: 0,
+      settingsApplied: false,
+    });
+
+    render(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={DEFAULT_SETTINGS}
+        onUpdateSettings={vi.fn()}
+        isFirebaseEnabled={false}
+        authUser={null}
+        isOnline={true}
+        syncStatus="local"
+        onSignInGoogle={vi.fn()}
+        onSignOut={vi.fn()}
+        tripsCount={2}
+        onExportAll={onExportAll}
+        onImportBackup={onImportBackup}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Экспортировать все вылазки/i }));
+
+    await waitFor(() => {
+      expect(onExportAll).toHaveBeenCalledTimes(1);
+    });
+    expect(downloadSpy).toHaveBeenCalledWith(
+      '{"format":"fishsplit-backup","version":1,"scope":"all","trips":[]}',
+      'fishsplit-backup-2026-08-12.json',
+    );
+
+    const fileInput = screen.getByLabelText(/Выбрать JSON-файл резервной копии/i);
+    const jsonFile = new File(['{"test":true}'], 'backup.json', { type: 'application/json' });
+    await user.upload(fileInput, jsonFile);
+
+    await waitFor(() => {
+      expect(onImportBackup).toHaveBeenCalledWith('{"test":true}');
+    });
   });
 });

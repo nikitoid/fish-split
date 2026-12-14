@@ -1,5 +1,18 @@
-import { useState } from 'react';
-import { Cloud, HardDrive, LogIn, LogOut, Monitor, Moon, Sun, Wifi, WifiOff } from 'lucide-react';
+import { useRef, useState, type ChangeEvent } from 'react';
+import {
+  Cloud,
+  Download,
+  HardDrive,
+  LogIn,
+  LogOut,
+  Monitor,
+  Moon,
+  Sun,
+  Upload,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -7,7 +20,9 @@ import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { downloadJsonFile } from '@/lib/fileTransfer';
 import { getInitials } from '@/lib/utils';
+import { formatImportSuccessMessage, type ImportBackupResult } from '../storage/backup';
 import type { AuthUserInfo } from '../sync/authService';
 import type { AppSettings, SyncStatus, ThemeMode } from '../types';
 import { BottomSheet } from './BottomSheet';
@@ -37,9 +52,12 @@ export interface SettingsModalProps {
   syncStatus: SyncStatus;
   onSignInGoogle: () => Promise<unknown> | void;
   onSignOut: () => Promise<unknown> | void;
+  tripsCount: number;
+  onExportAll: () => Promise<{ filename: string; json: string; tripCount: number }>;
+  onImportBackup: (rawText: string) => Promise<ImportBackupResult>;
 }
 
-/** Application settings sheet/dialog: settlement rounding, theme switcher, and cloud account controls. */
+/** Application settings sheet/dialog: settlement rounding, theme switcher, backup, and cloud account controls. */
 export function SettingsModal({
   isOpen,
   onClose,
@@ -51,9 +69,15 @@ export function SettingsModal({
   syncStatus,
   onSignInGoogle,
   onSignOut,
+  tripsCount,
+  onExportAll,
+  onImportBackup,
 }: SettingsModalProps) {
   const [isAuthBusy, setIsAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [isBackupBusy, setIsBackupBusy] = useState(false);
+  const [backupError, setBackupError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const handleSignIn = async () => {
     setAuthError(null);
@@ -78,6 +102,51 @@ export function SettingsModal({
       setAuthError(error instanceof Error ? error.message : 'Не удалось выйти из аккаунта');
     } finally {
       setIsAuthBusy(false);
+    }
+  };
+
+  const handleExportAll = async () => {
+    if (tripsCount === 0) {
+      toast.info('Нет вылазок для экспорта');
+      return;
+    }
+
+    setBackupError(null);
+    setIsBackupBusy(true);
+    try {
+      const { filename, json, tripCount } = await onExportAll();
+      downloadJsonFile(json, filename);
+      toast.success(`Экспортировано вылазок: ${tripCount}`);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Не удалось экспортировать данные';
+      setBackupError(message);
+      toast.error(message);
+    } finally {
+      setIsBackupBusy(false);
+    }
+  };
+
+  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    setBackupError(null);
+    setIsBackupBusy(true);
+    try {
+      const rawText = await file.text();
+      const result = await onImportBackup(rawText);
+      toast.success(formatImportSuccessMessage(result));
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Не удалось импортировать файл';
+      setBackupError(message);
+      toast.error(message);
+    } finally {
+      event.target.value = '';
+      setIsBackupBusy(false);
     }
   };
 
@@ -228,6 +297,56 @@ export function SettingsModal({
           {authError ? (
             <p role="alert" className="text-xs font-medium text-destructive">
               {authError}
+            </p>
+          ) : null}
+        </section>
+
+        <Separator />
+
+        <section className="flex flex-col gap-2">
+          <h3 className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+            Резервная копия и перенос
+          </h3>
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-border bg-surface-2/60 p-3.5">
+            <p className="text-xs text-muted-foreground">
+              Сохраните все вылазки в JSON-файл или восстановите из резервной копии (одной или
+              всех вылазок).
+            </p>
+            <div className="flex flex-col gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void handleExportAll()}
+                disabled={isBackupBusy}
+                className="w-full"
+              >
+                <Download data-icon="inline-start" aria-hidden="true" />
+                <span>Экспортировать все вылазки</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isBackupBusy}
+                className="w-full"
+              >
+                <Upload data-icon="inline-start" aria-hidden="true" />
+                <span>Импортировать из JSON</span>
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                aria-label="Выбрать JSON-файл резервной копии"
+                className="hidden"
+                onChange={(event) => void handleFileChange(event)}
+              />
+            </div>
+          </div>
+
+          {backupError ? (
+            <p role="alert" className="text-xs font-medium text-destructive">
+              {backupError}
             </p>
           ) : null}
         </section>

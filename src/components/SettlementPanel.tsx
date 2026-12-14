@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeftRight, ArrowRight, Check, CheckCircle2, Share2, Users } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
-import { toast } from 'sonner';
+import { useMemo, useState } from 'react';
+import { ArrowLeftRight, ArrowRight, CheckCircle2, Share2, Users } from 'lucide-react';
+import { motion } from 'motion/react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,9 +14,9 @@ import {
   calculateParticipantSummaries,
   mergeTransfersWithPayments,
 } from '../domain/settlement';
-import { buildTripSummaryText } from '../domain/shareText';
 import type { TogglePaymentInput } from '../store/AppContext';
 import type { TripBundle } from '../types';
+import { ShareSummarySheet } from './ShareSummarySheet';
 
 export interface SettlementPanelProps {
   bundle: TripBundle;
@@ -31,16 +30,7 @@ export function SettlementPanel({
   roundSettlements,
   onTogglePayment,
 }: SettlementPanelProps) {
-  const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== undefined) {
-        clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
+  const [isShareOpen, setIsShareOpen] = useState(false);
 
   const nameById = useMemo(
     () =>
@@ -74,48 +64,6 @@ export function SettlementPanel({
 
   const formatAmount = (cents: number) =>
     formatCents(cents, bundle.trip.currency, { roundToWhole: roundSettlements });
-
-  const markCopied = () => {
-    setCopied(true);
-    if (copyTimerRef.current !== undefined) {
-      clearTimeout(copyTimerRef.current);
-    }
-    copyTimerRef.current = setTimeout(() => {
-      setCopied(false);
-    }, 2500);
-    toast.success('Итоги скопированы');
-  };
-
-  const handleShare = async () => {
-    const text = buildTripSummaryText(bundle, { roundToWhole: roundSettlements });
-
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: `Fish&Split — ${bundle.trip.title}`,
-          text,
-        });
-        return;
-      } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      try {
-        await navigator.clipboard.writeText(text);
-        markCopied();
-        return;
-      } catch {
-        toast.error('Не удалось скопировать итоги');
-        return;
-      }
-    }
-
-    toast.error('Функция шаринга недоступна');
-  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -234,36 +182,11 @@ export function SettlementPanel({
           <Button
             type="button"
             variant="outline"
-            onClick={() => void handleShare()}
+            onClick={() => setIsShareOpen(true)}
             className="w-full"
           >
-            <AnimatePresence mode="wait" initial={false}>
-              {copied ? (
-                <motion.span
-                  key="copied"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
-                  className="inline-flex items-center gap-2"
-                >
-                  <Check data-icon="inline-start" className="text-primary" aria-hidden="true" />
-                  <span role="status">Скопировано</span>
-                </motion.span>
-              ) : (
-                <motion.span
-                  key="share"
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -4 }}
-                  transition={{ duration: 0.15 }}
-                  className="inline-flex items-center gap-2"
-                >
-                  <Share2 data-icon="inline-start" aria-hidden="true" />
-                  <span>Поделиться итогами</span>
-                </motion.span>
-              )}
-            </AnimatePresence>
+            <Share2 data-icon="inline-start" aria-hidden="true" />
+            <span>Поделиться итогами</span>
           </Button>
         </CardContent>
       </Card>
@@ -332,6 +255,13 @@ export function SettlementPanel({
           )}
         </CardContent>
       </Card>
+
+      <ShareSummarySheet
+        isOpen={isShareOpen}
+        onClose={() => setIsShareOpen(false)}
+        bundle={bundle}
+        roundSettlements={roundSettlements}
+      />
     </div>
   );
 }

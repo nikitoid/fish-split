@@ -4,6 +4,7 @@ import {
   Calendar,
   CheckCircle2,
   Copy,
+  Download,
   Plus,
   Receipt,
   RotateCcw,
@@ -16,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { downloadJsonFile } from '@/lib/fileTransfer';
 import { CategoryBreakdown } from '../components/CategoryBreakdown';
 import { ExpenseList } from '../components/ExpenseList';
 import { ExpenseSheet, type ExpenseSheetSavePayload } from '../components/ExpenseSheet';
@@ -63,6 +65,7 @@ export function TripDetailPage() {
     removeParticipant,
     togglePaymentStatus,
     updateTripStatus,
+    exportTrip,
   } = useApp();
 
   const isDesktop = useMediaQuery('(min-width: 1024px)', false);
@@ -142,6 +145,18 @@ export function TripDetailPage() {
     }
   };
 
+  const handleExportTrip = async () => {
+    try {
+      const { filename, json } = await exportTrip(trip.id);
+      downloadJsonFile(json, filename);
+      toast.success('Вылазка сохранена в JSON');
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : 'Не удалось экспортировать вылазку',
+      );
+    }
+  };
+
   const settlementSection = (
     <div className="flex flex-col gap-4">
       <SettlementPanel
@@ -218,6 +233,16 @@ export function TripDetailPage() {
             >
               <Copy data-icon="inline-start" aria-hidden="true" />
               <span>Скопировать ссылку</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void handleExportTrip()}
+              className="rounded-full bg-surface-1/80 whitespace-nowrap"
+            >
+              <Download data-icon="inline-start" aria-hidden="true" />
+              <span>Экспорт JSON</span>
             </Button>
           </div>
 

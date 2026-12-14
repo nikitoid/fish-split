@@ -11,7 +11,19 @@ import {
 import { resolveExpenseComment } from '../domain/categories';
 import { makePaymentId } from '../domain/settlement';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { getFriendSuggestions, recordFriends } from '../storage/friendsBook';
+import {
+  buildBackupFilename,
+  createFullExport,
+  createSingleTripExport,
+  parseBackupJson,
+  serializeBackup,
+  type ImportBackupResult,
+} from '../storage/backup';
+import {
+  getFriendSuggestions,
+  mergeFriendSuggestions,
+  recordFriends,
+} from '../storage/friendsBook';
 import {
   DEFAULT_APP_SETTINGS,
   getAppSettings,
@@ -29,6 +41,7 @@ import {
   softDeleteParticipant,
   softDeleteTrip,
 } from '../storage/localStore';
+import { mergeTripBundles } from '../storage/merge';
 import { enqueueOutbox, getOutboxCount } from '../storage/outbox';
 import {
   linkOrSignInWithGoogle,
@@ -122,6 +135,9 @@ export interface AppContextValue {
   updateSettings: (partial: Partial<AppSettings>) => Promise<void>;
   syncNow: () => Promise<SyncResult>;
   joinTrip: (code: string) => Promise<JoinTripResult>;
+  exportTrip: (tripId: string) => Promise<{ filename: string; json: string }>;
+  exportAllData: () => Promise<{ filename: string; json: string; tripCount: number }>;
+  importBackupJson: (rawText: string) => Promise<ImportBackupResult>;
   signInGoogle: () => Promise<AuthUserInfo>;
   signOut: () => Promise<void>;
 }
@@ -1012,6 +1028,158 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
     setAuthUser(null);
   }, [syncEngine]);
 
+  const exportTrip = useCallback(
+    async (tripId: string): Promise<{ filename: string; json: string }> => {
+      const bundle = await getTripBundle(tripId, { includeDeleted: true });
+      if (!bundle || bundle.trip.deleted) {
+        throw new Error('Вылазка не найдена');
+      }
+      const payload = createSingleTripExport(bundle);
+      return {
+        filename: buildBackupFilename('trip', bundle.trip),
+        json: serializeBackup(payload),
+      };
+    },
+    [],
+  );
+
+  const exportAllData = useCallback(
+    async (): Promise<{ filename: string; json: string; tripCount: number }> => {
+      const [allTrips, friends, currentSettings] = await Promise.all([
+        getTrips(),
+        getFriendSuggestions(),
+        getAppSettings(),
+      ]);
+
+      const bundles = (
+        await Promise.all(
+          allTrips.map((trip) => getTripBundle(trip.id, { includeDeleted: true })),
+        )
+      ).filter((bundle): bundle is TripBundle => bundle !== null);
+
+      const payload = createFullExport({
+        trips: bundles,
+        friends,
+        settings: currentSettings,
+      });
+
+      return {
+        filename: buildBackupFilename('all'),
+        json: serializeBackup(payload),
+        tripCount: bundles.length,
+      };
+    },
+    [],
+  );
+
+  const importBackupJson = useCallback(
+    async (rawText: string): Promise<ImportBackupResult> => {
+      const payload = parseBackupJson(rawText);
+      const bundles = payload.scope === 'trip' ? [payload.trip] : payload.trips;
+
+      let addedTrips = 0;
+      let mergedTrips = 0;
+      const shouldEnqueueSync = isFirebaseConfigured();
+      let outboxCursor = Date.now();
+      const participantNamesToRecord: string[] = [];
+
+      for (const incoming of bundles) {
+        const existing = await getTripBundle(incoming.trip.id, { includeDeleted: true });
+        const finalBundle = existing ? mergeTripBundles(existing, incoming) : incoming;
+
+        if (existing) {
+          mergedTrips += 1;
+        } else {
+          addedTrips += 1;
+        }
+
+        await saveTripBundle(finalBundle);
+
+        if (shouldEnqueueSync) {
+          await enqueueOutbox({
+            tripId: finalBundle.trip.id,
+            entityType: 'trip',
+            entityId: finalBundle.trip.id,
+            action: finalBundle.trip.deleted ? 'delete' : 'upsert',
+            payload: finalBundle.trip,
+            createdAt: outboxCursor++,
+          });
+
+          for (const participant of finalBundle.participants) {
+            await enqueueOutbox({
+              tripId: finalBundle.trip.id,
+              entityType: 'participant',
+              entityId: participant.id,
+              action: participant.deleted ? 'delete' : 'upsert',
+              payload: participant,
+              createdAt: outboxCursor++,
+            });
+          }
+
+          for (const expense of finalBundle.expenses) {
+            await enqueueOutbox({
+              tripId: finalBundle.trip.id,
+              entityType: 'expense',
+              entityId: expense.id,
+              action: expense.deleted ? 'delete' : 'upsert',
+              payload: expense,
+              createdAt: outboxCursor++,
+            });
+          }
+
+          for (const payment of finalBundle.payments) {
+            await enqueueOutbox({
+              tripId: finalBundle.trip.id,
+              entityType: 'payment',
+              entityId: payment.id,
+              action: 'upsert',
+              payload: payment,
+              createdAt: outboxCursor++,
+            });
+          }
+        }
+
+        for (const participant of finalBundle.participants) {
+          if (!participant.deleted) {
+            participantNamesToRecord.push(participant.name);
+          }
+        }
+      }
+
+      let importedFriendsCount = 0;
+      if (payload.scope === 'all' && payload.friends && payload.friends.length > 0) {
+        importedFriendsCount = await mergeFriendSuggestions(payload.friends);
+      } else if (participantNamesToRecord.length > 0) {
+        await recordFriends(participantNamesToRecord);
+        importedFriendsCount = participantNamesToRecord.length;
+      }
+
+      let settingsApplied = false;
+      if (payload.scope === 'all' && payload.settings) {
+        settingsRef.current = payload.settings;
+        setSettings(payload.settings);
+        applyTheme(payload.settings.theme);
+        await saveAppSettings(payload.settings);
+        settingsApplied = true;
+      }
+
+      await refreshFromLocalStore();
+      const updatedFriends = await getFriendSuggestions();
+      setFriendSuggestions(updatedFriends);
+      await refreshOutboxState();
+
+      return {
+        scope: payload.scope,
+        addedTrips,
+        mergedTrips,
+        totalTrips: bundles.length,
+        importedFriendsCount,
+        settingsApplied,
+      };
+    },
+    [refreshFromLocalStore, refreshOutboxState],
+  );
+
   const value = useMemo<AppContextValue>(
     () => ({
       trips,
@@ -1039,6 +1207,9 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       updateSettings,
       syncNow,
       joinTrip,
+      exportTrip,
+      exportAllData,
+      importBackupJson,
       signInGoogle,
       signOut,
     }),
@@ -1068,6 +1239,9 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
       updateSettings,
       syncNow,
       joinTrip,
+      exportTrip,
+      exportAllData,
+      importBackupJson,
       signInGoogle,
       signOut,
     ],
