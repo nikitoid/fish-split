@@ -24,6 +24,7 @@ export function JoinTripSheet({
   initialCode = '',
   onJoinTrip,
 }: JoinTripSheetProps) {
+  const formId = useId();
   const codeInputId = useId();
   const [code, setCode] = useState(initialCode);
   const [error, setError] = useState<string | null>(null);
@@ -68,22 +69,32 @@ export function JoinTripSheet({
       onClose={onClose}
       title="Присоединиться по коду"
       description="Введите 6-значный код, которым поделился организатор поездки"
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Отмена
+          </Button>
+          <Button type="submit" form={formId} disabled={isSubmitting}>
+            {isSubmitting ? 'Подключаемся...' : 'Подключиться'}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
         {!isFirebaseEnabled ? (
-          <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
-            <CloudOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <div className="flex items-start gap-2.5 rounded-xl border border-secondary/35 bg-accent px-3.5 py-2.5 text-xs text-accent-foreground">
+            <CloudOff className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>
               Приложение работает в локальном режиме без Firebase. Для совместного доступа по коду настройте облачную синхронизацию.
             </span>
           </div>
         ) : null}
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor={codeInputId}>Код поездки</Label>
           <div className="relative">
             <Link2
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+              className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden="true"
             />
             <Input
@@ -107,20 +118,11 @@ export function JoinTripSheet({
         {error ? (
           <p
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive"
           >
             {error}
           </p>
         ) : null}
-
-        <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Подключаемся...' : 'Подключиться'}
-          </Button>
-        </div>
       </form>
     </BottomSheet>
   );

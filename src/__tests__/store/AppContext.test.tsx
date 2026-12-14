@@ -96,6 +96,7 @@ describe('AppContext', () => {
 
     expect(getCtx().trips).toHaveLength(1);
     expect(getCtx().trips[0].title).toBe('Озеро Селигер');
+    expect(getCtx().tripSummaries['trip-1']?.participantNames).toEqual(['Иван']);
     expect(getCtx().settings).toEqual({ roundSettlements: false, theme: 'dark' });
     expect(getCtx().friendSuggestions.map((item) => item.name)).toEqual(['Иван', 'Пётр']);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
@@ -122,6 +123,7 @@ describe('AppContext', () => {
     expect(ctx.trips[0].title).toBe('Выезд на Волгу');
     expect(ctx.trips[0].joinCode).toMatch(/^[A-Z0-9]{6}$/);
     expect(ctx.activeBundle?.participants.map((p) => p.name)).toEqual(['Иван', 'Пётр']);
+    expect(ctx.tripSummaries[createdTripId]?.participantNames).toEqual(['Иван', 'Пётр']);
     expect(ctx.friendSuggestions.map((f) => f.name)).toEqual(['Иван', 'Пётр']);
 
     const storedBundle = await getTripBundle(createdTripId);
@@ -221,6 +223,12 @@ describe('AppContext', () => {
       'Пётр',
       'Сергей',
     ]);
+    const tripId = getCtx().activeTripId!;
+    expect(getCtx().tripSummaries[tripId]?.participantNames).toEqual([
+      'Иван',
+      'Пётр',
+      'Сергей',
+    ]);
     expect(getCtx().friendSuggestions.some((f) => f.name === 'Сергей')).toBe(true);
 
     const [ivan, petr, sergey] = getCtx().activeBundle!.participants;
@@ -252,6 +260,7 @@ describe('AppContext', () => {
     });
 
     expect(getCtx().activeBundle?.participants.map((p) => p.name)).toEqual(['Иван', 'Пётр']);
+    expect(getCtx().tripSummaries[tripId]?.participantNames).toEqual(['Иван', 'Пётр']);
     const deletedSergey = await getParticipant(sergey.id);
     expect(deletedSergey?.deleted).toBe(true);
 

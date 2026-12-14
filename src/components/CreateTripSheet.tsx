@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { CURRENCY_LIST } from '../domain/currency';
 import type { CreateTripInput } from '../store/AppContext';
 import type { CurrencyCode, FriendSuggestion, Trip } from '../types';
@@ -31,9 +32,10 @@ export function CreateTripSheet({
   friendSuggestions,
   onCreateTrip,
 }: CreateTripSheetProps) {
+  const formId = useId();
   const titleId = useId();
   const dateId = useId();
-  const currencyId = useId();
+  const currencyLabelId = useId();
   const participantId = useId();
 
   const [title, setTitle] = useState('');
@@ -143,9 +145,19 @@ export function CreateTripSheet({
       onClose={onClose}
       title="Новая вылазка"
       description="Укажите название, валюту и компанию рыбаков"
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Отмена
+          </Button>
+          <Button type="submit" form={formId} disabled={isSubmitting}>
+            {isSubmitting ? 'Создаём...' : 'Создать вылазку'}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="space-y-1.5">
+      <form id={formId} onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor={titleId}>Название поездки</Label>
           <Input
             id={titleId}
@@ -159,35 +171,44 @@ export function CreateTripSheet({
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor={dateId}>Дата</Label>
-            <Input
-              id={dateId}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor={currencyId}>Валюта</Label>
-            <select
-              id={currencyId}
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-input bg-card px-3.5 py-2.5 text-base text-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 dark:bg-slate-800"
-            >
-              {CURRENCY_LIST.map((item) => (
-                <option key={item.code} value={item.code}>
-                  {item.code} ({item.symbol}) — {item.name}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={dateId}>Дата</Label>
+          <Input
+            id={dateId}
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
+          <Label id={currencyLabelId}>Валюта</Label>
+          <ToggleGroup
+            type="single"
+            value={currency}
+            onValueChange={(value) => {
+              if (value) {
+                setCurrency(value as CurrencyCode);
+              }
+            }}
+            aria-labelledby={currencyLabelId}
+            className="grid w-full grid-cols-5"
+          >
+            {CURRENCY_LIST.map((item) => (
+              <ToggleGroupItem
+                key={item.code}
+                value={item.code}
+                aria-label={`${item.code} (${item.symbol}) — ${item.name}`}
+                className="flex min-w-0 items-center justify-center gap-1 px-1.5 text-xs font-bold"
+              >
+                <span>{item.symbol}</span>
+                <span>{item.code}</span>
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+
+        <div className="flex flex-col gap-2">
           <Label htmlFor={participantId}>Имя участника</Label>
           <div className="flex gap-2">
             <Input
@@ -209,15 +230,15 @@ export function CreateTripSheet({
               variant="outline"
               onClick={handleAddManualParticipant}
               aria-label="Добавить участника"
-              className="shrink-0 border-teal-700 bg-teal-50 text-teal-800 hover:bg-teal-100 dark:border-teal-600 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+              className="shrink-0 border-primary/35 bg-primary/10 text-primary hover:bg-primary/15"
             >
-              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              <UserPlus data-icon="inline-start" aria-hidden="true" />
               <span>Добавить</span>
             </Button>
           </div>
 
           {participants.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pt-2">
+            <div className="flex flex-wrap gap-2 pt-1">
               {participants.map((name) => (
                 <Badge
                   key={name}
@@ -229,9 +250,9 @@ export function CreateTripSheet({
                     type="button"
                     onClick={() => handleRemoveParticipant(name)}
                     aria-label={`Удалить участника ${name}`}
-                    className="-my-1 -mr-1.5 inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-full text-teal-700 transition-colors hover:bg-teal-200/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-teal-300 dark:hover:bg-teal-800"
+                    className="-my-1 -mr-1.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-full text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    <X className="size-3.5" aria-hidden="true" />
                   </button>
                 </Badge>
               ))}
@@ -239,8 +260,8 @@ export function CreateTripSheet({
           ) : null}
 
           {availableSuggestions.length > 0 ? (
-            <div className="pt-2">
-              <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+            <div className="flex flex-col gap-1.5 pt-1">
+              <p className="text-xs font-medium text-muted-foreground">
                 Быстрый выбор из прошлых поездок:
               </p>
               <div className="flex flex-wrap gap-2">
@@ -249,11 +270,12 @@ export function CreateTripSheet({
                     key={friend.name}
                     type="button"
                     variant="outline"
+                    size="sm"
                     onClick={() => addParticipantName(friend.name)}
                     aria-label={`Добавить друга ${friend.name}`}
-                    className="rounded-full bg-muted/60 px-3 py-1.5 font-medium hover:border-amber-400 hover:bg-amber-50 hover:text-amber-900 dark:hover:border-amber-500 dark:hover:bg-amber-950/40 dark:hover:text-amber-300"
+                    className="rounded-full bg-surface-2/80 font-medium hover:border-secondary/45 hover:bg-accent hover:text-accent-foreground"
                   >
-                    <Plus className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                    <Plus className="text-accent-foreground" data-icon="inline-start" aria-hidden="true" />
                     <span>{friend.name}</span>
                   </Button>
                 ))}
@@ -262,8 +284,8 @@ export function CreateTripSheet({
           ) : null}
 
           {participants.length === 1 ? (
-            <p className="mt-2 flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <p className="flex items-center gap-2 rounded-xl border border-secondary/35 bg-accent px-3 py-2 text-xs text-accent-foreground">
+              <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
               <span>Для деления трат обычно нужно минимум 2 участника.</span>
             </p>
           ) : null}
@@ -272,20 +294,11 @@ export function CreateTripSheet({
         {error ? (
           <p
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-sm font-medium text-red-700 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-300"
+            className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm font-medium text-destructive"
           >
             {error}
           </p>
         ) : null}
-
-        <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={onClose}>
-            Отмена
-          </Button>
-          <Button type="submit" disabled={isSubmitting}>
-            {isSubmitting ? 'Создаём...' : 'Создать вылазку'}
-          </Button>
-        </div>
       </form>
     </BottomSheet>
   );

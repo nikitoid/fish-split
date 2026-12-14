@@ -167,6 +167,80 @@ describe('TripsPage', () => {
     expect(screen.getByText(/02\.05\.2026/)).toBeInTheDocument();
     expect(screen.getByText(/1 200 ₽/)).toBeInTheDocument();
     expect(screen.getByText(/3 участника/)).toBeInTheDocument();
+
+    expect(screen.getByText('ИВ')).toBeInTheDocument();
+    expect(screen.getByText('ПЁ')).toBeInTheDocument();
+  });
+
+  it('показывает Skeleton во время загрузки и стек Avatar с +N при более чем 4 участниках', async () => {
+    const crowdedTrip: Trip = {
+      id: 'trip-crowded',
+      title: 'Большая компания',
+      date: '2026-08-20',
+      currency: 'RUB',
+      status: 'active',
+      joinCode: 'CRD123',
+      createdAt: 2000,
+      updatedAt: 2000,
+    };
+    const names = ['Иван Петров', 'Алексей', 'Сергей', 'Дмитрий', 'Максим', 'Олег'];
+    await saveTrip(crowdedTrip);
+    for (let i = 0; i < names.length; i += 1) {
+      await saveParticipant({
+        id: `pc-${i}`,
+        tripId: 'trip-crowded',
+        name: names[i],
+        createdAt: 2000 + i,
+        updatedAt: 2000 + i,
+      });
+    }
+
+    const { container, waitUntilReady } = renderTripsPage();
+    expect(container.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+
+    await waitUntilReady();
+
+    expect(screen.getByText('ИП')).toBeInTheDocument();
+    expect(screen.getByText('+2')).toBeInTheDocument();
+  });
+
+  it('сворачивает и раскрывает секцию завершённых поездок', async () => {
+    const completedTrip: Trip = {
+      id: 'trip-toggle-done',
+      title: 'Прошлая рыбалка',
+      date: '2026-04-01',
+      currency: 'RUB',
+      status: 'completed',
+      joinCode: 'DON999',
+      createdAt: 1000,
+      updatedAt: 1000,
+    };
+    await saveTrip(completedTrip);
+    await saveParticipant({
+      id: 'pt-1',
+      tripId: 'trip-toggle-done',
+      name: 'Иван',
+      createdAt: 1000,
+      updatedAt: 1000,
+    });
+
+    const user = userEvent.setup();
+    const { waitUntilReady } = renderTripsPage();
+    await waitUntilReady();
+
+    const toggleBtn = screen.getByRole('button', { name: /Завершённые поездки \(1\)/i });
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Прошлая рыбалка')).toBeInTheDocument();
+
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => {
+      expect(screen.queryByText('Прошлая рыбалка')).not.toBeInTheDocument();
+    });
+
+    await user.click(toggleBtn);
+    expect(toggleBtn).toHaveAttribute('aria-expanded', 'true');
+    expect(await screen.findByText('Прошлая рыбалка')).toBeInTheDocument();
   });
 
   it('открывает CreateTripSheet, позволяет выбрать валюту, добавить участника вручную и из подсказок друзей и создаёт поездку', async () => {
@@ -180,7 +254,7 @@ describe('TripsPage', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Название поездки/i), 'Выезд на Волгу');
-    await user.selectOptions(screen.getByLabelText(/Валюта/i), 'EUR');
+    await user.click(screen.getByRole('radio', { name: /EUR/i }));
 
     await user.type(screen.getByLabelText(/Имя участника/i), 'Сергей');
     await user.click(screen.getByRole('button', { name: /Добавить участника/i }));

@@ -2,20 +2,36 @@ import { useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronDown,
-  ChevronRight,
   Compass,
   Link2,
   Plus,
   Users,
 } from 'lucide-react';
+import {
+  Avatar,
+  AvatarFallback,
+  AvatarGroup,
+  AvatarGroupCount,
+} from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
+import { cn } from '@/lib/utils';
 import { CreateTripSheet } from '../components/CreateTripSheet';
 import { JoinTripSheet } from '../components/JoinTripSheet';
+import {
+  AnimatedCollapse,
+  AnimatedList,
+  AnimatedListItem,
+  FloatingActionButton,
+} from '../components/motion/MotionPrimitives';
 import { formatCents } from '../domain/currency';
 import { useApp } from '../store/AppContext';
 import type { Trip } from '../types';
+
+const MAX_VISIBLE_AVATARS = 4;
 
 function formatDisplayDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
@@ -37,7 +53,18 @@ function pluralizeParticipants(count: number): string {
   return `${count} участников`;
 }
 
-/** Main trips list page with active/completed sections and create/join actions. */
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) {
+    return '?';
+  }
+  if (parts.length === 1) {
+    return parts[0].slice(0, 2).toUpperCase();
+  }
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+/** Main trips list page with active/completed sections, tonal cards, and floating create action. */
 export function TripsPage() {
   const {
     trips,
@@ -65,90 +92,149 @@ export function TripsPage() {
   );
 
   const renderTripCard = (trip: Trip) => {
-    const summary = tripSummaries[trip.id] ?? { totalCents: 0, participantCount: 0 };
+    const summary = tripSummaries[trip.id] ?? {
+      totalCents: 0,
+      participantCount: 0,
+      participantNames: [],
+    };
     const formattedTotal = formatCents(summary.totalCents, trip.currency, {
       roundToWhole: settings.roundSettlements,
     });
     const isCompleted = trip.status === 'completed';
+    const visibleNames = summary.participantNames.slice(0, MAX_VISIBLE_AVATARS);
+    const extraCount = Math.max(0, summary.participantNames.length - MAX_VISIBLE_AVATARS);
 
     return (
-      <button
-        key={trip.id}
-        type="button"
-        onClick={() => void selectTrip(trip.id)}
-        className="group flex min-h-[44px] w-full cursor-pointer flex-col gap-3 rounded-2xl border border-border bg-card p-4 text-left text-card-foreground transition-colors duration-150 hover:border-teal-500 hover:bg-teal-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:border-teal-500 dark:hover:bg-slate-800/80"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="truncate text-base font-bold text-foreground group-hover:text-teal-800 dark:group-hover:text-teal-300">
-              {trip.title}
-            </h3>
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <span className="inline-flex items-center gap-1 tabular-nums">
-                <Calendar className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
-                {formatDisplayDate(trip.date)}
+      <AnimatedListItem key={trip.id}>
+        <button
+          type="button"
+          onClick={() => void selectTrip(trip.id)}
+          className="group block w-full cursor-pointer rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        >
+          <Card
+            interactive
+            className="flex min-h-[44px] flex-col gap-3.5 bg-surface-1 p-4 shadow-elevation-1 group-hover:border-primary/40 group-hover:shadow-elevation-2"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="truncate text-base font-bold text-foreground transition-colors group-hover:text-primary">
+                  {trip.title}
+                </h3>
+                <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                  <Calendar className="size-3.5 text-primary" aria-hidden="true" />
+                  {formatDisplayDate(trip.date)}
+                </span>
+              </div>
+
+              <Badge variant={isCompleted ? 'secondary' : 'teal'} className="shrink-0 py-1">
+                {isCompleted ? 'Завершена' : 'Активная'}
+              </Badge>
+            </div>
+
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xl font-extrabold tracking-tight text-foreground tabular-nums">
+                {formattedTotal}
               </span>
-              <span className="inline-flex items-center gap-1">
-                <Users className="h-3.5 w-3.5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+
+              {visibleNames.length > 0 ? (
+                <AvatarGroup aria-label="Участники поездки">
+                  {visibleNames.map((name, index) => (
+                    <Avatar key={`${trip.id}-${name}-${index}`} size="sm" title={name}>
+                      <AvatarFallback className="bg-primary/12 text-[11px] font-bold text-primary">
+                        {getInitials(name)}
+                      </AvatarFallback>
+                    </Avatar>
+                  ))}
+                  {extraCount > 0 ? (
+                    <AvatarGroupCount className="size-8 text-[11px] font-bold">
+                      +{extraCount}
+                    </AvatarGroupCount>
+                  ) : null}
+                </AvatarGroup>
+              ) : null}
+            </div>
+
+            <Separator className="bg-border/70" />
+
+            <div className="flex items-center justify-between gap-2">
+              <Badge variant="amber" className="rounded-lg px-2 font-mono">
+                Код: {trip.joinCode}
+              </Badge>
+
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                <Users className="size-3.5 text-primary" aria-hidden="true" />
                 {pluralizeParticipants(summary.participantCount)}
               </span>
             </div>
-          </div>
-
-          <Badge variant={isCompleted ? 'secondary' : 'teal'} className="shrink-0 py-1">
-            {isCompleted ? 'Завершена' : 'Активная'}
-          </Badge>
-        </div>
-
-        <div className="flex items-center justify-between border-t border-border/70 pt-2.5">
-          <Badge variant="amber" className="rounded-lg px-2 font-mono">
-            Код: {trip.joinCode}
-          </Badge>
-          <span className="text-base font-bold tabular-nums text-foreground">
-            {formattedTotal}
-          </span>
-        </div>
-      </button>
+          </Card>
+        </button>
+      </AnimatedListItem>
     );
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-2.5 sm:flex-row">
-        <Button
-          type="button"
-          onClick={() => setIsCreateOpen(true)}
-          className="flex-1 py-3"
-        >
-          <Plus className="h-5 w-5" aria-hidden="true" />
-          <span>Новая вылазка</span>
-        </Button>
+    <div className="flex flex-col gap-5 pb-24">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <p className="text-base font-bold tracking-tight text-foreground">Мои вылазки</p>
+          <p className="text-xs text-muted-foreground">
+            {isLoading
+              ? 'Загружаем список поездок...'
+              : trips.length === 0
+                ? 'Учёт общих трат на природе'
+                : `Всего поездок: ${trips.length}`}
+          </p>
+        </div>
 
         <Button
           type="button"
           variant="outline"
+          size="sm"
           onClick={() => setIsJoinOpen(true)}
-          className="flex-1 py-3 hover:border-amber-400 hover:bg-amber-50/60 dark:hover:border-amber-500"
+          className="shrink-0"
         >
-          <Link2 className="h-5 w-5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <Link2 className="text-accent-foreground" data-icon="inline-start" aria-hidden="true" />
           <span>Присоединиться по коду</span>
         </Button>
       </div>
 
       {isLoading ? (
-        <div className="space-y-3" aria-busy="true" aria-label="Загрузка поездок">
-          <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" />
-          <div className="h-24 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" />
+        <div
+          className="grid grid-cols-1 gap-3 md:grid-cols-2"
+          aria-busy="true"
+          aria-label="Загрузка поездок"
+        >
+          {[0, 1].map((item) => (
+            <Card key={item} className="flex flex-col gap-3.5 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-1 flex-col gap-2">
+                  <Skeleton className="h-5 w-2/3" />
+                  <Skeleton className="h-3.5 w-28" />
+                </div>
+                <Skeleton className="h-6 w-20 rounded-full" />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <Skeleton className="h-7 w-28" />
+                <div className="flex items-center gap-1">
+                  <Skeleton className="size-8 rounded-full" />
+                  <Skeleton className="size-8 rounded-full" />
+                </div>
+              </div>
+              <Separator className="bg-border/70" />
+              <div className="flex items-center justify-between gap-2">
+                <Skeleton className="h-5 w-24 rounded-lg" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+            </Card>
+          ))}
         </div>
       ) : trips.length === 0 ? (
-        <Card className="border-dashed px-5 py-10 text-center">
-          <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
-            <Compass className="h-6 w-6" aria-hidden="true" />
+        <Card className="flex flex-col items-center border-dashed bg-surface-1 px-5 py-10 text-center shadow-elevation-1">
+          <div className="mb-3 inline-flex size-14 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+            <Compass className="size-7" aria-hidden="true" />
           </div>
-          <h2 className="text-lg font-bold text-foreground">
-            Пока нет вылазок
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
+          <h2 className="text-lg font-bold text-foreground">Пока нет вылазок</h2>
+          <p className="mt-1.5 max-w-sm text-sm text-muted-foreground">
             Создайте поездку, добавьте друзей и фиксируйте общие траты на снасти, бензин и шашлык — даже без интернета.
           </p>
           <Button
@@ -156,15 +242,15 @@ export function TripsPage() {
             onClick={() => setIsCreateOpen(true)}
             className="mt-5 px-5"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus data-icon="inline-start" aria-hidden="true" />
             <span>Создать первую рыбалку</span>
           </Button>
         </Card>
       ) : (
-        <div className="space-y-6">
-          <section className="space-y-3">
+        <div className="flex flex-col gap-6">
+          <section className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold tracking-wide text-muted-foreground uppercase">
+              <h2 className="text-xs font-bold tracking-wider text-muted-foreground uppercase">
                 Активные поездки ({activeTrips.length})
               </h2>
             </div>
@@ -174,38 +260,45 @@ export function TripsPage() {
                 Сейчас нет активных вылазок — создайте новую или откройте историю ниже.
               </Card>
             ) : (
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <AnimatedList className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {activeTrips.map(renderTripCard)}
-              </div>
+              </AnimatedList>
             )}
           </section>
 
           {completedTrips.length > 0 ? (
-            <section className="space-y-3">
+            <section className="flex flex-col gap-3">
               <Button
                 type="button"
                 variant="ghost"
                 aria-expanded={showCompleted}
                 onClick={() => setShowCompleted((prev) => !prev)}
-                className="w-full justify-between px-1 text-sm font-bold tracking-wide text-muted-foreground uppercase hover:text-foreground"
+                className="w-full justify-between px-2 text-xs font-bold tracking-wider text-muted-foreground uppercase hover:text-foreground"
               >
                 <span>Завершённые поездки ({completedTrips.length})</span>
-                {showCompleted ? (
-                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                )}
+                <ChevronDown
+                  className={cn(
+                    'size-4 transition-transform duration-200',
+                    showCompleted ? 'rotate-0' : '-rotate-90',
+                  )}
+                  aria-hidden="true"
+                />
               </Button>
 
-              {showCompleted ? (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <AnimatedCollapse isOpen={showCompleted}>
+                <AnimatedList className="grid grid-cols-1 gap-3 md:grid-cols-2">
                   {completedTrips.map(renderTripCard)}
-                </div>
-              ) : null}
+                </AnimatedList>
+              </AnimatedCollapse>
             </section>
           ) : null}
         </div>
       )}
+
+      <FloatingActionButton onClick={() => setIsCreateOpen(true)}>
+        <Plus aria-hidden="true" />
+        <span>Новая вылазка</span>
+      </FloatingActionButton>
 
       <CreateTripSheet
         isOpen={isCreateOpen}

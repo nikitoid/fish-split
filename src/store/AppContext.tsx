@@ -91,7 +91,10 @@ export interface TogglePaymentInput {
 export interface TripCardSummary {
   totalCents: number;
   participantCount: number;
+  participantNames: string[];
 }
+
+export type TripSummary = TripCardSummary;
 
 export interface AppContextValue {
   trips: Trip[];
@@ -200,8 +203,10 @@ function sortExpenses(items: Expense[]): Expense[] {
 }
 
 function computeBundleSummary(bundle: TripBundle): TripCardSummary {
+  const activeParticipants = bundle.participants.filter((p) => !p.deleted);
   return {
-    participantCount: bundle.participants.filter((p) => !p.deleted).length,
+    participantCount: activeParticipants.length,
+    participantNames: activeParticipants.map((p) => p.name),
     totalCents: bundle.expenses
       .filter((e) => !e.deleted)
       .reduce((sum, item) => sum + item.amountCents, 0),
@@ -221,6 +226,7 @@ async function loadTripSummaries(tripList: Trip[]): Promise<Record<string, TripC
         {
           totalCents,
           participantCount: participants.length,
+          participantNames: participants.map((p) => p.name),
         },
       ] as const;
     }),
