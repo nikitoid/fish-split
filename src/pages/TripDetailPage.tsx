@@ -249,9 +249,9 @@ export function TripDetailPage() {
 
         <Separator className="bg-border/70" />
 
-        <CardContent className="flex flex-wrap items-center justify-between gap-2 pt-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="amber" className="rounded-full px-3 py-1 font-mono tabular-nums">
+        <CardContent className="flex flex-col gap-2 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2 sm:w-auto">
+            <Badge variant="amber" className="shrink-0 rounded-full px-3 py-1 font-mono tabular-nums">
               Код: {trip.joinCode}
             </Badge>
             <Button
@@ -259,24 +259,25 @@ export function TripDetailPage() {
               variant="outline"
               size="sm"
               onClick={() => void handleCopyLink()}
-              className="rounded-full bg-surface-1/80 whitespace-nowrap"
+              className="flex-1 rounded-full bg-surface-1/80 px-3 whitespace-nowrap sm:flex-none"
             >
               <Copy data-icon="inline-start" aria-hidden="true" />
               <span>Скопировать ссылку</span>
             </Button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:w-auto">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => void handleExportTrip()}
-              className="rounded-full bg-surface-1/80 whitespace-nowrap"
+              className="flex-auto gap-1.5 rounded-full bg-surface-1/80 px-2.5 whitespace-nowrap sm:flex-none sm:gap-2 sm:px-3"
             >
               <Download data-icon="inline-start" aria-hidden="true" />
               <span>Экспорт JSON</span>
             </Button>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2">
             {isDesktop ? (
               <Button type="button" onClick={openCreateExpense}>
                 <Plus data-icon="inline-start" aria-hidden="true" />
@@ -289,7 +290,7 @@ export function TripDetailPage() {
               variant="outline"
               size="sm"
               onClick={() => void handleToggleTripStatus()}
-              className="rounded-full bg-surface-1/80 whitespace-nowrap"
+              className="flex-auto gap-1.5 rounded-full bg-surface-1/80 px-2.5 whitespace-nowrap sm:flex-none sm:gap-2 sm:px-3"
             >
               {isCompleted ? (
                 <>

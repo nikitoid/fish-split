@@ -32,6 +32,11 @@ describe('ExpenseSheet', () => {
     const petrPayerButton = screen.getByRole('button', { name: 'Пётр' });
     expect(petrPayerButton.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
     await user.click(petrPayerButton);
+    expect(petrPayerButton.querySelector('[data-slot="avatar"]')).toHaveClass('bg-transparent');
+    expect(petrPayerButton.querySelector('[data-slot="avatar-fallback"]')).toHaveClass(
+      'bg-primary-foreground',
+      'text-primary',
+    );
     await user.click(screen.getByRole('button', { name: /Пиво и напитки/i }));
     await user.type(screen.getByLabelText(/Комментарий/i), 'Светлое и лимонад');
 
@@ -72,7 +77,9 @@ describe('ExpenseSheet', () => {
     expect(ivanCheckbox).toBeChecked();
     expect(petrCheckbox).toBeChecked();
     expect(sergeyCheckbox).toBeChecked();
-    expect(ivanCheckbox.closest('label')?.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
+    expect(
+      ivanCheckbox.closest('label')?.querySelector('[data-slot="avatar"]'),
+    ).not.toBeInTheDocument();
 
     await user.click(sergeyCheckbox);
     expect(screen.getByRole('status')).toHaveTextContent('Выбрано: 2 из 3');

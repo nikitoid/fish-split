@@ -274,12 +274,15 @@ export function ExpenseSheet({
                     }}
                     className="max-w-full rounded-full pr-3.5 pl-1.5 whitespace-nowrap"
                   >
-                    <Avatar className="size-7 shrink-0" aria-hidden="true">
+                    <Avatar
+                      className={cn('size-7 shrink-0', isSelected && 'bg-transparent')}
+                      aria-hidden="true"
+                    >
                       <AvatarFallback
                         className={cn(
                           'text-[11px] font-bold',
                           isSelected
-                            ? 'bg-primary-foreground/20 text-primary-foreground'
+                            ? 'bg-primary-foreground text-primary'
                             : 'bg-primary/12 text-primary',
                         )}
                       >
@@ -361,18 +364,6 @@ export function ExpenseSheet({
                       onCheckedChange={() => toggleParticipant(participant.id)}
                       aria-label={participant.name}
                     />
-                    <Avatar className="size-6 shrink-0" aria-hidden="true">
-                      <AvatarFallback
-                        className={cn(
-                          'text-[10px] font-bold',
-                          isChecked
-                            ? 'bg-primary/15 text-primary'
-                            : 'bg-surface-2 text-muted-foreground',
-                        )}
-                      >
-                        {getInitials(participant.name)}
-                      </AvatarFallback>
-                    </Avatar>
                     <span className="truncate">{participant.name}</span>
                   </label>
                 );
