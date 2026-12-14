@@ -39,7 +39,10 @@ describe('fullFlow integration', () => {
     const createBtn = await screen.findByRole('button', { name: /Новая вылазка/i });
     await user.click(createBtn);
 
-    await user.type(screen.getByLabelText(/Название поездки/i), 'Осенняя рыбалка на Оке');
+    await user.type(
+      await screen.findByLabelText(/Название поездки/i),
+      'Осенняя рыбалка на Оке',
+    );
     const participantInput = screen.getByLabelText(/Имя участника/i);
     const addParticipantBtn = screen.getByRole('button', { name: /Добавить участника/i });
 
@@ -55,8 +58,8 @@ describe('fullFlow integration', () => {
     ).toBeInTheDocument();
 
     // 2. Добавление траты на прикормку (300 ₽, плательщик Иван, на всех троих)
-    await user.click(screen.getByRole('button', { name: /Добавить трату/i }));
-    await user.type(screen.getByLabelText(/Сумма/i), '300');
+    await user.click(await screen.findByRole('button', { name: /Добавить трату/i }));
+    await user.type(await screen.findByLabelText(/Сумма/i), '300');
     await user.click(screen.getByRole('button', { name: 'Иван' }));
     await user.click(screen.getByRole('button', { name: /Рыбалка/i }));
     await user.click(screen.getByRole('button', { name: /^Добавить трату$/i }));

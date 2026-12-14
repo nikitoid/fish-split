@@ -1,16 +1,5 @@
-import {
-  GoogleAuthProvider,
-  linkWithPopup,
-  onAuthStateChanged,
-  signInAnonymously,
-  signInWithCredential,
-  signInWithPopup,
-  signOut,
-  type Auth,
-  type Unsubscribe,
-  type User,
-} from 'firebase/auth';
-import { getFirebaseServices } from './firebaseConfig';
+import type { Auth, Unsubscribe, User } from 'firebase/auth';
+import { getFirebaseServices, isFirebaseConfigured } from './firebaseConfig';
 
 export const DEFAULT_AUTH_TIMEOUT_MS = 8000;
 
@@ -67,11 +56,11 @@ export function toAuthUserInfo(user: User | null): AuthUserInfo | null {
   };
 }
 
-function resolveAuth(auth?: Auth | null): Auth | null {
+async function resolveAuth(auth?: Auth | null): Promise<Auth | null> {
   if (auth !== undefined) {
     return auth;
   }
-  return getFirebaseServices()?.auth ?? null;
+  return (await getFirebaseServices())?.auth ?? null;
 }
 
 export interface AuthCallOptions {
@@ -86,7 +75,7 @@ export interface AuthCallOptions {
 export async function ensureAuthWithTimeout(
   options: AuthCallOptions = {},
 ): Promise<AuthUserInfo | null> {
-  const auth = resolveAuth(options.auth);
+  const auth = await resolveAuth(options.auth);
   if (!auth) {
     return null;
   }
@@ -97,6 +86,7 @@ export async function ensureAuthWithTimeout(
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
   try {
+    const { signInAnonymously } = await import('firebase/auth');
     const credential = await withTimeout(
       signInAnonymously(auth),
       timeoutMs,
@@ -114,10 +104,13 @@ export const ensureAnonymousAuth = ensureAuthWithTimeout;
 export async function linkOrSignInWithGoogle(
   options: AuthCallOptions = {},
 ): Promise<AuthUserInfo> {
-  const auth = resolveAuth(options.auth);
+  const auth = await resolveAuth(options.auth);
   if (!auth) {
     throw new Error('Firebase не настроен');
   }
+
+  const { GoogleAuthProvider, linkWithPopup, signInWithCredential, signInWithPopup } =
+    await import('firebase/auth');
 
   const timeoutMs = options.timeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
   const provider = new GoogleAuthProvider();
@@ -178,10 +171,11 @@ export const signInWithGoogle = linkOrSignInWithGoogle;
 
 /** Signs out the current Firebase user if Auth is available. */
 export async function signOutUser(options: AuthCallOptions = {}): Promise<void> {
-  const auth = resolveAuth(options.auth);
+  const auth = await resolveAuth(options.auth);
   if (!auth) {
     return;
   }
+  const { signOut } = await import('firebase/auth');
   const timeoutMs = options.timeoutMs ?? DEFAULT_AUTH_TIMEOUT_MS;
   await withTimeout(signOut(auth), timeoutMs, 'signOut');
 }
@@ -191,13 +185,39 @@ export function subscribeAuthState(
   callback: (user: AuthUserInfo | null) => void,
   auth?: Auth | null,
 ): Unsubscribe {
-  const resolvedAuth = resolveAuth(auth);
-  if (!resolvedAuth) {
+  if (auth === null || (auth === undefined && !isFirebaseConfigured())) {
     callback(null);
     return () => {};
   }
 
-  return onAuthStateChanged(resolvedAuth, (user) => {
-    callback(toAuthUserInfo(user));
-  });
+  let unsubscribed = false;
+  let innerUnsub: Unsubscribe | null = null;
+
+  void (async () => {
+    const resolvedAuth = await resolveAuth(auth);
+    if (unsubscribed) {
+      return;
+    }
+    if (!resolvedAuth) {
+      callback(null);
+      return;
+    }
+
+    const { onAuthStateChanged } = await import('firebase/auth');
+    if (unsubscribed) {
+      return;
+    }
+
+    innerUnsub = onAuthStateChanged(resolvedAuth, (user) => {
+      if (!unsubscribed) {
+        callback(toAuthUserInfo(user));
+      }
+    });
+  })();
+
+  return () => {
+    unsubscribed = true;
+    innerUnsub?.();
+    innerUnsub = null;
+  };
 }

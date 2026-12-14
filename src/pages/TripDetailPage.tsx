@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calculator,
   Calendar,
@@ -20,7 +20,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { downloadJsonFile } from '@/lib/fileTransfer';
 import { CategoryBreakdown } from '../components/CategoryBreakdown';
 import { ExpenseList } from '../components/ExpenseList';
-import { ExpenseSheet, type ExpenseSheetSavePayload } from '../components/ExpenseSheet';
+import type { ExpenseSheetSavePayload } from '../components/ExpenseSheet';
 import { ParticipantsPanel, copyTripInviteLink } from '../components/ParticipantsPanel';
 import { SettlementPanel } from '../components/SettlementPanel';
 import {
@@ -31,6 +31,22 @@ import { formatCents } from '../domain/currency';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useAppActions, useAppData } from '../store/AppContext';
 import type { Expense } from '../types';
+
+const LazyExpenseSheet = lazy(() =>
+  import('../components/ExpenseSheet').then((m) => ({ default: m.ExpenseSheet })),
+);
+
+function useMountedOnce(isOpen: boolean): boolean {
+  const [hasOpened, setHasOpened] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      setHasOpened(true);
+    }
+  }, [isOpen]);
+
+  return hasOpened || isOpen;
+}
 
 function formatDisplayDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
@@ -72,6 +88,8 @@ export function TripDetailPage() {
   const [isExpenseSheetOpen, setIsExpenseSheetOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [activeTab, setActiveTab] = useState('expenses');
+
+  const shouldMountExpenseSheet = useMountedOnce(isExpenseSheetOpen);
 
   const activeParticipants = useMemo(
     () => (activeBundle ? activeBundle.participants.filter((p) => !p.deleted) : []),
@@ -385,15 +403,19 @@ export function TripDetailPage() {
         </>
       )}
 
-      <ExpenseSheet
-        isOpen={isExpenseSheetOpen}
-        onClose={handleCloseExpenseSheet}
-        currency={trip.currency}
-        participants={activeParticipants}
-        expense={editingExpense}
-        onSave={handleSaveExpense}
-        onDelete={editingExpense ? handleDeleteExpense : undefined}
-      />
+      {shouldMountExpenseSheet ? (
+        <Suspense fallback={null}>
+          <LazyExpenseSheet
+            isOpen={isExpenseSheetOpen}
+            onClose={handleCloseExpenseSheet}
+            currency={trip.currency}
+            participants={activeParticipants}
+            expense={editingExpense}
+            onSave={handleSaveExpense}
+            onDelete={editingExpense ? handleDeleteExpense : undefined}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

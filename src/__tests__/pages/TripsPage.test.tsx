@@ -251,7 +251,7 @@ describe('TripsPage', () => {
 
     await user.click(screen.getByRole('button', { name: /Новая вылазка/i }));
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: /EUR/i })).not.toBeInTheDocument();
 
@@ -330,7 +330,7 @@ describe('TripsPage', () => {
     await waitUntilReady();
 
     await user.click(screen.getByRole('button', { name: /Присоединиться по коду/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     const codeInput = screen.getByLabelText(/Код поездки/i);
     await user.type(codeInput, 'AB1');

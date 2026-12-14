@@ -107,7 +107,7 @@ export function createSyncEngine(options: SyncEngineOptions = {}): SyncEngine {
       };
     }
 
-    const services = getFirebaseServices();
+    const services = await getFirebaseServices();
     if (!services) {
       setStatus('local', pending.length);
       return {
@@ -209,7 +209,7 @@ export function createSyncEngine(options: SyncEngineOptions = {}): SyncEngine {
       throw new Error('Введите код поездки');
     }
 
-    const services = isFirebaseConfigured() ? getFirebaseServices() : null;
+    const services = isFirebaseConfigured() ? await getFirebaseServices() : null;
     if (!services) {
       throw new Error('Облачная синхронизация не настроена');
     }
@@ -274,44 +274,81 @@ export function createSyncEngine(options: SyncEngineOptions = {}): SyncEngine {
     tripId: string,
     onMerged?: (bundle: TripBundle) => void,
   ): () => void {
-    const services = isFirebaseConfigured() ? getFirebaseServices() : null;
-    if (!services) {
+    if (!isFirebaseConfigured()) {
       return () => {};
     }
 
-    const unsub = subscribeToTripBundle(services.db, tripId, async (remoteBundle) => {
-      const localBundle = await getTripBundle(tripId, { includeDeleted: true });
-      const merged = localBundle
-        ? mergeTripBundles(localBundle, remoteBundle)
-        : remoteBundle;
-      await saveTripBundle(merged);
-      options.onDataChanged?.(tripId);
-      onMerged?.(merged);
+    let unsubscribed = false;
+    let innerUnsub: Unsubscribe | null = null;
+
+    void getFirebaseServices().then((services) => {
+      if (unsubscribed || !services) {
+        return;
+      }
+
+      innerUnsub = subscribeToTripBundle(services.db, tripId, async (remoteBundle) => {
+        if (unsubscribed) {
+          return;
+        }
+        const localBundle = await getTripBundle(tripId, { includeDeleted: true });
+        const merged = localBundle
+          ? mergeTripBundles(localBundle, remoteBundle)
+          : remoteBundle;
+        await saveTripBundle(merged);
+        if (!unsubscribed) {
+          options.onDataChanged?.(tripId);
+          onMerged?.(merged);
+        }
+      });
     });
 
-    return registerUnsubscribe(unsub);
+    return registerUnsubscribe(() => {
+      unsubscribed = true;
+      innerUnsub?.();
+      innerUnsub = null;
+    });
   }
 
   function subscribeUserTripsList(onMerged?: (trips: Trip[]) => void): () => void {
-    const services = isFirebaseConfigured() ? getFirebaseServices() : null;
-    const uid = services?.auth.currentUser?.uid;
-    if (!services || !uid) {
+    if (!isFirebaseConfigured()) {
       return () => {};
     }
 
-    const unsub = subscribeToUserTrips(services.db, uid, async (remoteTrips) => {
-      const mergedTrips: Trip[] = [];
-      for (const remoteTrip of remoteTrips) {
-        const localTrip = await getTrip(remoteTrip.id);
-        const merged = localTrip ? mergeTrip(localTrip, remoteTrip) : remoteTrip;
-        await saveTrip(merged);
-        mergedTrips.push(merged);
+    let unsubscribed = false;
+    let innerUnsub: Unsubscribe | null = null;
+
+    void getFirebaseServices().then((services) => {
+      if (unsubscribed || !services) {
+        return;
       }
-      options.onDataChanged?.();
-      onMerged?.(mergedTrips);
+      const uid = services.auth.currentUser?.uid;
+      if (!uid) {
+        return;
+      }
+
+      innerUnsub = subscribeToUserTrips(services.db, uid, async (remoteTrips) => {
+        if (unsubscribed) {
+          return;
+        }
+        const mergedTrips: Trip[] = [];
+        for (const remoteTrip of remoteTrips) {
+          const localTrip = await getTrip(remoteTrip.id);
+          const merged = localTrip ? mergeTrip(localTrip, remoteTrip) : remoteTrip;
+          await saveTrip(merged);
+          mergedTrips.push(merged);
+        }
+        if (!unsubscribed) {
+          options.onDataChanged?.();
+          onMerged?.(mergedTrips);
+        }
+      });
     });
 
-    return registerUnsubscribe(unsub);
+    return registerUnsubscribe(() => {
+      unsubscribed = true;
+      innerUnsub?.();
+      innerUnsub = null;
+    });
   }
 
   function stopAllSubscriptions(): void {

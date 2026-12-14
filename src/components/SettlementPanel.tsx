@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react';
+import { lazy, memo, Suspense, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, ArrowRight, CheckCircle2, Share2, Users } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +15,22 @@ import {
 } from '../domain/settlement';
 import type { TogglePaymentInput } from '../store/AppContext';
 import type { TripBundle } from '../types';
-import { ShareSummarySheet } from './ShareSummarySheet';
+
+const LazyShareSummarySheet = lazy(() =>
+  import('./ShareSummarySheet').then((m) => ({ default: m.ShareSummarySheet })),
+);
+
+function useMountedOnce(isOpen: boolean): boolean {
+  const [hasOpened, setHasOpened] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      setHasOpened(true);
+    }
+  }, [isOpen]);
+
+  return hasOpened || isOpen;
+}
 
 export interface SettlementPanelProps {
   bundle: TripBundle;
@@ -30,6 +45,7 @@ export const SettlementPanel = memo(function SettlementPanel({
   onTogglePayment,
 }: SettlementPanelProps) {
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const shouldMountShare = useMountedOnce(isShareOpen);
 
   const nameById = useMemo(
     () =>
@@ -253,12 +269,16 @@ export const SettlementPanel = memo(function SettlementPanel({
         </CardContent>
       </Card>
 
-      <ShareSummarySheet
-        isOpen={isShareOpen}
-        onClose={() => setIsShareOpen(false)}
-        bundle={bundle}
-        roundSettlements={roundSettlements}
-      />
+      {shouldMountShare ? (
+        <Suspense fallback={null}>
+          <LazyShareSummarySheet
+            isOpen={isShareOpen}
+            onClose={() => setIsShareOpen(false)}
+            bundle={bundle}
+            roundSettlements={roundSettlements}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 });

@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => {
     mockAuth,
     mockDb,
     isFirebaseConfigured: vi.fn(() => true),
-    getFirebaseServices: vi.fn((): { app: unknown; auth: unknown; db: unknown } | null => ({
+    getFirebaseServices: vi.fn(async (): Promise<{ app: unknown; auth: unknown; db: unknown } | null> => ({
       app: mockApp,
       auth: mockAuth,
       db: mockDb,
@@ -128,7 +128,7 @@ describe('syncEngine', () => {
     resetFirebaseServicesForTests();
 
     mocks.isFirebaseConfigured.mockReturnValue(true);
-    mocks.getFirebaseServices.mockReturnValue({
+    mocks.getFirebaseServices.mockResolvedValue({
       app: mocks.mockApp,
       auth: mocks.mockAuth,
       db: mocks.mockDb,
@@ -145,7 +145,7 @@ describe('syncEngine', () => {
 
   it('transitions immediately to local without network calls when Firebase is not configured', async () => {
     mocks.isFirebaseConfigured.mockReturnValue(false);
-    mocks.getFirebaseServices.mockReturnValue(null);
+    mocks.getFirebaseServices.mockResolvedValue(null);
 
     const statuses: string[] = [];
     const engine = createSyncEngine({

@@ -57,6 +57,43 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    // @firebase/firestore ships a single monolithic ESM bundle (~619 kB minified, lazy-loaded only when configured)
+    chunkSizeWarningLimit: 650,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 40,
+            },
+            {
+              name: 'firebase-firestore',
+              test: /node_modules[\\/](@firebase[\\/]firestore|firebase[\\/]firestore)/,
+              priority: 30,
+            },
+            {
+              name: 'firebase-auth',
+              test: /node_modules[\\/](@firebase[\\/]auth|firebase[\\/]auth)/,
+              priority: 25,
+            },
+            {
+              name: 'firebase-core',
+              test: /node_modules[\\/](@firebase|firebase)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'ui-vendor',
+              test: /node_modules[\\/](@radix-ui|radix-ui|vaul|lucide-react|motion|framer-motion)[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',

@@ -406,6 +406,11 @@ export function AppProvider({ children, syncEngine: providedSyncEngine }: AppPro
   }, [settings.theme]);
 
   useEffect(() => {
+    if (!isFirebaseConfigured()) {
+      authUserRef.current = null;
+      setAuthUser(null);
+      return undefined;
+    }
     return subscribeAuthState((user) => {
       authUserRef.current = user;
       setAuthUser(user);

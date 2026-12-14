@@ -46,7 +46,7 @@ describe('firebaseConfig', () => {
     resetFirebaseServicesForTests();
   });
 
-  it('returns false and null when VITE_FIREBASE_* env vars are empty or missing', () => {
+  it('returns false and null when VITE_FIREBASE_* env vars are empty or missing', async () => {
     const emptyEnv = {
       VITE_FIREBASE_API_KEY: '',
       VITE_FIREBASE_AUTH_DOMAIN: '   ',
@@ -59,13 +59,13 @@ describe('firebaseConfig', () => {
     expect(isFirebaseConfigured({})).toBe(false);
     expect(isFirebaseConfigured(emptyEnv)).toBe(false);
 
-    expect(() => getFirebaseServices(emptyEnv)).not.toThrow();
-    expect(getFirebaseServices(emptyEnv)).toBeNull();
+    await expect(getFirebaseServices(emptyEnv)).resolves.toBeNull();
     expect(mocks.initializeApp).not.toHaveBeenCalled();
+    expect(mocks.getAuth).not.toHaveBeenCalled();
     expect(mocks.initializeFirestore).not.toHaveBeenCalled();
   });
 
-  it('initializes Firebase app, auth, and Firestore with experimentalAutoDetectLongPolling when configured', () => {
+  it('initializes Firebase app, auth, and Firestore with experimentalAutoDetectLongPolling when configured', async () => {
     const env = {
       VITE_FIREBASE_API_KEY: 'test-api-key',
       VITE_FIREBASE_AUTH_DOMAIN: 'test-project.firebaseapp.com',
@@ -77,7 +77,7 @@ describe('firebaseConfig', () => {
 
     expect(isFirebaseConfigured(env)).toBe(true);
 
-    const services = getFirebaseServices(env);
+    const services = await getFirebaseServices(env);
     expect(services).toEqual({
       app: mocks.mockApp,
       auth: mocks.mockAuth,
@@ -98,7 +98,7 @@ describe('firebaseConfig', () => {
     });
   });
 
-  it('caches initialized services on repeated calls', () => {
+  it('caches initialized services on repeated calls', async () => {
     const env = {
       VITE_FIREBASE_API_KEY: 'key',
       VITE_FIREBASE_AUTH_DOMAIN: 'domain',
@@ -106,8 +106,8 @@ describe('firebaseConfig', () => {
       VITE_FIREBASE_APP_ID: 'app-id',
     };
 
-    const first = getFirebaseServices(env);
-    const second = getFirebaseServices(env);
+    const first = await getFirebaseServices(env);
+    const second = await getFirebaseServices(env);
 
     expect(first).toBe(second);
     expect(mocks.initializeApp).toHaveBeenCalledTimes(1);

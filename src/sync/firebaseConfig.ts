@@ -1,10 +1,6 @@
-import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
-import { getAuth, type Auth } from 'firebase/auth';
-import {
-  getFirestore,
-  initializeFirestore,
-  type Firestore,
-} from 'firebase/firestore';
+import type { FirebaseApp } from 'firebase/app';
+import type { Auth } from 'firebase/auth';
+import type { Firestore } from 'firebase/firestore';
 
 export interface FirebaseConfigValues {
   apiKey: string;
@@ -24,6 +20,7 @@ export interface FirebaseServices {
 type EnvRecord = Record<string, string | boolean | undefined>;
 
 let cachedServices: FirebaseServices | null = null;
+let cachedServicesPromise: Promise<FirebaseServices | null> | null = null;
 
 function readEnvValue(env: EnvRecord, key: string): string {
   const value = env[key];
@@ -57,8 +54,8 @@ export function isFirebaseConfigured(env: EnvRecord = getDefaultEnv()): boolean 
   );
 }
 
-/** Lazily initializes Firebase App, Auth, and Firestore with long-polling fallback. */
-export function getFirebaseServices(env?: EnvRecord): FirebaseServices | null {
+/** Lazily loads and initializes Firebase App, Auth, and Firestore with long-polling fallback. */
+export async function getFirebaseServices(env?: EnvRecord): Promise<FirebaseServices | null> {
   if (cachedServices) {
     return cachedServices;
   }
@@ -68,24 +65,52 @@ export function getFirebaseServices(env?: EnvRecord): FirebaseServices | null {
     return null;
   }
 
-  const config = readFirebaseEnv(targetEnv);
-  const app = getApps().length > 0 ? getApp() : initializeApp(config);
-  const auth = getAuth(app);
-
-  let db: Firestore;
-  try {
-    db = initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true,
-    });
-  } catch {
-    db = getFirestore(app);
+  if (!env && cachedServicesPromise) {
+    return cachedServicesPromise;
   }
 
-  cachedServices = { app, auth, db };
-  return cachedServices;
+  const loadPromise = (async (): Promise<FirebaseServices | null> => {
+    try {
+      const [{ getApp, getApps, initializeApp }, { getAuth }, { getFirestore, initializeFirestore }] =
+        await Promise.all([
+          import('firebase/app'),
+          import('firebase/auth'),
+          import('firebase/firestore'),
+        ]);
+
+      const config = readFirebaseEnv(targetEnv);
+      const app = getApps().length > 0 ? getApp() : initializeApp(config);
+      const auth = getAuth(app);
+
+      let db: Firestore;
+      try {
+        db = initializeFirestore(app, {
+          experimentalAutoDetectLongPolling: true,
+        });
+      } catch {
+        db = getFirestore(app);
+      }
+
+      const services: FirebaseServices = { app, auth, db };
+      cachedServices = services;
+      return services;
+    } catch (error) {
+      if (!env) {
+        cachedServicesPromise = null;
+      }
+      throw error;
+    }
+  })();
+
+  if (!env) {
+    cachedServicesPromise = loadPromise;
+  }
+
+  return loadPromise;
 }
 
 /** Resets cached Firebase services instance (used in unit tests). */
 export function resetFirebaseServicesForTests(): void {
   cachedServices = null;
+  cachedServicesPromise = null;
 }

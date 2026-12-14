@@ -1,5 +1,6 @@
 import type { Auth } from 'firebase/auth';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { waitFor } from '@testing-library/react';
 
 const mocks = vi.hoisted(() => {
   const credentialFromError = vi.fn();
@@ -33,6 +34,7 @@ import {
   ensureAuthWithTimeout,
   linkOrSignInWithGoogle,
   signOutUser,
+  subscribeAuthState,
 } from '../../sync/authService';
 
 function createMockAuth(currentUser: Record<string, unknown> | null = null): Auth {
@@ -178,5 +180,61 @@ describe('authService', () => {
     expect(mocks.signOut).toHaveBeenCalledWith(auth);
 
     await expect(signOutUser({ auth: null })).resolves.toBeUndefined();
+  });
+
+  it('subscribeAuthState emits null without subscribing to Firebase when auth is null', () => {
+    const callback = vi.fn();
+
+    const unsubscribe = subscribeAuthState(callback, null);
+
+    expect(callback).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledWith(null);
+    expect(mocks.onAuthStateChanged).not.toHaveBeenCalled();
+    expect(() => unsubscribe()).not.toThrow();
+  });
+
+  it('subscribeAuthState forwards AuthUserInfo and supports immediate or delayed unsubscribe', async () => {
+    const innerUnsub = vi.fn();
+    mocks.onAuthStateChanged.mockImplementation(() => innerUnsub);
+
+    const auth = createMockAuth(null);
+    const callback = vi.fn();
+    const unsubscribe = subscribeAuthState(callback, auth);
+
+    await waitFor(() => {
+      expect(mocks.onAuthStateChanged).toHaveBeenCalledWith(auth, expect.any(Function));
+    });
+
+    const capturedListener = mocks.onAuthStateChanged.mock.calls[0][1] as (
+      user: unknown,
+    ) => void;
+
+    capturedListener({
+      uid: 'u-1',
+      isAnonymous: false,
+      displayName: 'Рыбак',
+      email: 'fisher@example.com',
+    });
+
+    expect(callback).toHaveBeenCalledWith({
+      uid: 'u-1',
+      isAnonymous: false,
+      displayName: 'Рыбак',
+      email: 'fisher@example.com',
+    });
+
+    unsubscribe();
+    expect(innerUnsub).toHaveBeenCalledTimes(1);
+
+    // Unsubscribing before async dynamic import resolves must prevent onAuthStateChanged
+    vi.clearAllMocks();
+    const immediateCallback = vi.fn();
+    const immediateUnsub = subscribeAuthState(immediateCallback, auth);
+    immediateUnsub();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(mocks.onAuthStateChanged).not.toHaveBeenCalled();
+    expect(immediateCallback).not.toHaveBeenCalled();
   });
 });

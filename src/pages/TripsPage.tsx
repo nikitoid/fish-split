@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   ChevronDown,
@@ -19,8 +19,6 @@ import { Card } from '@/components/ui/card';
 import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { CreateTripSheet } from '../components/CreateTripSheet';
-import { JoinTripSheet } from '../components/JoinTripSheet';
 import {
   AnimatedCollapse,
   AnimatedList,
@@ -31,17 +29,38 @@ import { formatCents } from '../domain/currency';
 import { useAppActions, useAppData, useSyncState } from '../store/AppContext';
 import type { Trip } from '../types';
 
+const LazyCreateTripSheet = lazy(() =>
+  import('../components/CreateTripSheet').then((m) => ({ default: m.CreateTripSheet })),
+);
+const LazyJoinTripSheet = lazy(() =>
+  import('../components/JoinTripSheet').then((m) => ({ default: m.JoinTripSheet })),
+);
+
+function useMountedOnce(isOpen: boolean): boolean {
+  const [hasOpened, setHasOpened] = useState(isOpen);
+
+  useEffect(() => {
+    if (isOpen) {
+      setHasOpened(true);
+    }
+  }, [isOpen]);
+
+  return hasOpened || isOpen;
+}
+
 function TripsJoinSheet({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const { isFirebaseEnabled } = useSyncState();
   const { joinTrip } = useAppActions();
 
   return (
-    <JoinTripSheet
-      isOpen={isOpen}
-      onClose={onClose}
-      isFirebaseEnabled={isFirebaseEnabled}
-      onJoinTrip={joinTrip}
-    />
+    <Suspense fallback={null}>
+      <LazyJoinTripSheet
+        isOpen={isOpen}
+        onClose={onClose}
+        isFirebaseEnabled={isFirebaseEnabled}
+        onJoinTrip={joinTrip}
+      />
+    </Suspense>
   );
 }
 
@@ -87,6 +106,9 @@ export function TripsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isJoinOpen, setIsJoinOpen] = useState(false);
   const [showCompleted, setShowCompleted] = useState(true);
+
+  const shouldMountCreate = useMountedOnce(isCreateOpen);
+  const shouldMountJoin = useMountedOnce(isJoinOpen);
 
   const activeTrips = useMemo(
     () => trips.filter((trip) => trip.status === 'active'),
@@ -321,14 +343,20 @@ export function TripsPage() {
         <span>Новая вылазка</span>
       </FloatingActionButton>
 
-      <CreateTripSheet
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        friendSuggestions={friendSuggestions}
-        onCreateTrip={createTrip}
-      />
+      {shouldMountCreate ? (
+        <Suspense fallback={null}>
+          <LazyCreateTripSheet
+            isOpen={isCreateOpen}
+            onClose={() => setIsCreateOpen(false)}
+            friendSuggestions={friendSuggestions}
+            onCreateTrip={createTrip}
+          />
+        </Suspense>
+      ) : null}
 
-      <TripsJoinSheet isOpen={isJoinOpen} onClose={() => setIsJoinOpen(false)} />
+      {shouldMountJoin ? (
+        <TripsJoinSheet isOpen={isJoinOpen} onClose={() => setIsJoinOpen(false)} />
+      ) : null}
     </div>
   );
 }

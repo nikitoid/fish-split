@@ -1,17 +1,4 @@
-import {
-  arrayUnion,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  onSnapshot,
-  query,
-  setDoc,
-  updateDoc,
-  where,
-  type Firestore,
-  type Unsubscribe,
-} from 'firebase/firestore';
+import type { Firestore, Unsubscribe } from 'firebase/firestore';
 import type {
   Expense,
   OutboxOperation,
@@ -65,6 +52,7 @@ export async function pushOutboxOperation(
   uid: string,
   timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 ): Promise<void> {
+  const { doc, setDoc } = await import('firebase/firestore');
   const rawPayload =
     operation.payload && typeof operation.payload === 'object'
       ? ({ ...(operation.payload as Record<string, unknown>) })
@@ -138,6 +126,7 @@ export async function lookupTripIdByJoinCode(
     return null;
   }
 
+  const { doc, getDoc } = await import('firebase/firestore');
   const codeRef = doc(db, 'joinCodes', normalized);
   const snap = await withTimeout(getDoc(codeRef), timeoutMs, 'lookupJoinCode');
   if (!snap.exists()) {
@@ -155,6 +144,7 @@ export async function addMemberToTrip(
   uid: string,
   timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 ): Promise<void> {
+  const { arrayUnion, doc, updateDoc } = await import('firebase/firestore');
   const tripRef = doc(db, 'trips', tripId);
   await withTimeout(
     updateDoc(tripRef, {
@@ -172,6 +162,7 @@ export async function fetchTripBundleFromCloud(
   tripId: string,
   timeoutMs = DEFAULT_SYNC_TIMEOUT_MS,
 ): Promise<TripBundle | null> {
+  const { collection, doc, getDoc, getDocs } = await import('firebase/firestore');
   const tripSnap = await withTimeout(
     getDoc(doc(db, 'trips', tripId)),
     timeoutMs,
@@ -225,24 +216,49 @@ export function subscribeToUserTrips(
   onTrips: (trips: Trip[]) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  const tripsQuery = query(
-    collection(db, 'trips'),
-    where('memberUids', 'array-contains', uid),
-  );
+  let unsubscribed = false;
+  let innerUnsub: Unsubscribe | null = null;
 
-  return onSnapshot(
-    tripsQuery,
-    (snapshot) => {
-      const trips = snapshot.docs.map((d) => {
-        const data = d.data() as Trip;
-        return { ...data, id: data.id || d.id };
-      });
-      onTrips(trips);
-    },
-    (error) => {
-      onError?.(error);
-    },
-  );
+  void import('firebase/firestore')
+    .then(({ collection, onSnapshot, query, where }) => {
+      if (unsubscribed) {
+        return;
+      }
+      const tripsQuery = query(
+        collection(db, 'trips'),
+        where('memberUids', 'array-contains', uid),
+      );
+
+      innerUnsub = onSnapshot(
+        tripsQuery,
+        (snapshot) => {
+          if (unsubscribed) {
+            return;
+          }
+          const trips = snapshot.docs.map((d) => {
+            const data = d.data() as Trip;
+            return { ...data, id: data.id || d.id };
+          });
+          onTrips(trips);
+        },
+        (error) => {
+          if (!unsubscribed) {
+            onError?.(error);
+          }
+        },
+      );
+    })
+    .catch((error: unknown) => {
+      if (!unsubscribed) {
+        onError?.(error instanceof Error ? error : new Error('Ошибка подписки на поездки'));
+      }
+    });
+
+  return () => {
+    unsubscribed = true;
+    innerUnsub?.();
+    innerUnsub = null;
+  };
 }
 
 /** Subscribes in real time to a single trip document and its subcollections. */
@@ -252,79 +268,113 @@ export function subscribeToTripBundle(
   onBundle: (bundle: TripBundle) => void,
   onError?: (error: Error) => void,
 ): Unsubscribe {
-  let latestTrip: Trip | null = null;
-  let latestParticipants: Participant[] = [];
-  let latestExpenses: Expense[] = [];
-  let latestPayments: PaymentRecord[] = [];
-  let hasTripSnapshot = false;
+  let unsubscribed = false;
+  let unsubs: Unsubscribe[] = [];
 
-  const emitIfReady = () => {
-    if (!hasTripSnapshot || !latestTrip) {
-      return;
-    }
-    onBundle({
-      trip: latestTrip,
-      participants: latestParticipants,
-      expenses: latestExpenses,
-      payments: latestPayments,
-    });
-  };
-
-  const unsubTrip = onSnapshot(
-    doc(db, 'trips', tripId),
-    (snap) => {
-      hasTripSnapshot = true;
-      if (!snap.exists()) {
-        latestTrip = null;
+  void import('firebase/firestore')
+    .then(({ collection, doc, onSnapshot }) => {
+      if (unsubscribed) {
         return;
       }
-      const data = snap.data() as Trip;
-      latestTrip = { ...data, id: data.id || snap.id };
-      emitIfReady();
-    },
-    (error) => onError?.(error),
-  );
 
-  const unsubParticipants = onSnapshot(
-    collection(db, 'trips', tripId, 'participants'),
-    (snap) => {
-      latestParticipants = snap.docs.map((d) => {
-        const data = d.data() as Participant;
-        return { ...data, id: data.id || d.id };
-      });
-      emitIfReady();
-    },
-    (error) => onError?.(error),
-  );
+      let latestTrip: Trip | null = null;
+      let latestParticipants: Participant[] = [];
+      let latestExpenses: Expense[] = [];
+      let latestPayments: PaymentRecord[] = [];
+      let hasTripSnapshot = false;
 
-  const unsubExpenses = onSnapshot(
-    collection(db, 'trips', tripId, 'expenses'),
-    (snap) => {
-      latestExpenses = snap.docs.map((d) => {
-        const data = d.data() as Expense;
-        return { ...data, id: data.id || d.id };
-      });
-      emitIfReady();
-    },
-    (error) => onError?.(error),
-  );
+      const emitIfReady = () => {
+        if (unsubscribed || !hasTripSnapshot || !latestTrip) {
+          return;
+        }
+        onBundle({
+          trip: latestTrip,
+          participants: latestParticipants,
+          expenses: latestExpenses,
+          payments: latestPayments,
+        });
+      };
 
-  const unsubPayments = onSnapshot(
-    collection(db, 'trips', tripId, 'payments'),
-    (snap) => {
-      latestPayments = snap.docs.map((d) => {
-        const data = d.data() as PaymentRecord;
-        return { ...data, id: data.id || d.id };
-      });
-      emitIfReady();
-    },
-    (error) => onError?.(error),
-  );
+      const unsubTrip = onSnapshot(
+        doc(db, 'trips', tripId),
+        (snap) => {
+          hasTripSnapshot = true;
+          if (!snap.exists()) {
+            latestTrip = null;
+            return;
+          }
+          const data = snap.data() as Trip;
+          latestTrip = { ...data, id: data.id || snap.id };
+          emitIfReady();
+        },
+        (error) => {
+          if (!unsubscribed) {
+            onError?.(error);
+          }
+        },
+      );
+
+      const unsubParticipants = onSnapshot(
+        collection(db, 'trips', tripId, 'participants'),
+        (snap) => {
+          latestParticipants = snap.docs.map((d) => {
+            const data = d.data() as Participant;
+            return { ...data, id: data.id || d.id };
+          });
+          emitIfReady();
+        },
+        (error) => {
+          if (!unsubscribed) {
+            onError?.(error);
+          }
+        },
+      );
+
+      const unsubExpenses = onSnapshot(
+        collection(db, 'trips', tripId, 'expenses'),
+        (snap) => {
+          latestExpenses = snap.docs.map((d) => {
+            const data = d.data() as Expense;
+            return { ...data, id: data.id || d.id };
+          });
+          emitIfReady();
+        },
+        (error) => {
+          if (!unsubscribed) {
+            onError?.(error);
+          }
+        },
+      );
+
+      const unsubPayments = onSnapshot(
+        collection(db, 'trips', tripId, 'payments'),
+        (snap) => {
+          latestPayments = snap.docs.map((d) => {
+            const data = d.data() as PaymentRecord;
+            return { ...data, id: data.id || d.id };
+          });
+          emitIfReady();
+        },
+        (error) => {
+          if (!unsubscribed) {
+            onError?.(error);
+          }
+        },
+      );
+
+      unsubs = [unsubTrip, unsubParticipants, unsubExpenses, unsubPayments];
+    })
+    .catch((error: unknown) => {
+      if (!unsubscribed) {
+        onError?.(error instanceof Error ? error : new Error('Ошибка подписки на поездку'));
+      }
+    });
 
   return () => {
-    unsubTrip();
-    unsubParticipants();
-    unsubExpenses();
-    unsubPayments();
+    unsubscribed = true;
+    for (const unsub of unsubs) {
+      unsub();
+    }
+    unsubs = [];
   };
 }

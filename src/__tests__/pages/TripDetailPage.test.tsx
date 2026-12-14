@@ -187,7 +187,7 @@ describe('TripDetailPage', () => {
     expect(screen.getByText('На 3 из 4')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Добавить трату/i }));
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText(/Сумма/i), '800');
     await user.click(screen.getByRole('button', { name: /Бензин и дорога/i }));
