@@ -21,7 +21,7 @@ const DrawerOverlay = React.forwardRef<
   <DrawerPrimitive.Overlay
     ref={ref}
     className={cn(
-      'fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-[2px]',
+      'fixed inset-0 z-50 bg-black/60 backdrop-blur-[2px]',
       className,
     )}
     {...props}
@@ -38,14 +38,14 @@ const DrawerContent = React.forwardRef<
     <DrawerPrimitive.Content
       ref={ref}
       className={cn(
-        'fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-2xl border border-b-0 border-border bg-card text-card-foreground shadow-xl focus:outline-none',
+        'fixed inset-x-0 bottom-0 z-50 mt-24 flex max-h-[90dvh] flex-col rounded-t-2xl border border-b-0 border-border bg-surface-1 text-card-foreground shadow-elevation-3 focus:outline-none',
         className,
       )}
       {...props}
     >
       <div
         aria-hidden="true"
-        className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-slate-300 dark:bg-slate-700"
+        className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-muted-foreground/30"
       />
       {children}
     </DrawerPrimitive.Content>
