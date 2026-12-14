@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { Header } from './components/Header';
 import { JoinTripSheet } from './components/JoinTripSheet';
+import { ScreenTransition } from './components/motion/MotionPrimitives';
 import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { SettingsModal } from './components/SettingsModal';
 import { TripDetailPage } from './pages/TripDetailPage';
@@ -75,24 +77,31 @@ function AppShell() {
   };
 
   return (
-    <div className="min-h-dvh bg-background text-foreground">
-      <Header
-        title={isTripOpen && activeBundle ? activeBundle.trip.title : 'Fish&Split'}
-        showBack={isTripOpen}
-        onBack={() => void selectTrip(null)}
-        syncStatus={syncStatus}
-        pendingCount={pendingCount}
-        onSyncClick={() => void syncNow()}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-      />
+    <>
+      <div vaul-drawer-wrapper="" className="min-h-dvh bg-background text-foreground">
+        <Header
+          title={isTripOpen && activeBundle ? activeBundle.trip.title : 'Fish&Split'}
+          showBack={isTripOpen}
+          onBack={() => void selectTrip(null)}
+          syncStatus={syncStatus}
+          pendingCount={pendingCount}
+          onSyncClick={() => void syncNow()}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+        />
 
-      <div className="mx-auto max-w-5xl px-3 sm:px-4">
-        <PwaUpdateBanner className="mt-3" />
+        <div className="mx-auto max-w-5xl px-3 sm:px-4">
+          <PwaUpdateBanner className="mt-3" />
+        </div>
+
+        <main className="mx-auto max-w-5xl px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
+          <ScreenTransition
+            screenKey={isTripOpen && activeBundle ? `trip-${activeBundle.trip.id}` : 'trips'}
+            direction={isTripOpen ? 1 : -1}
+          >
+            {isTripOpen && activeBundle ? <TripDetailPage /> : <TripsPage />}
+          </ScreenTransition>
+        </main>
       </div>
-
-      <main className="mx-auto max-w-5xl px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-4">
-        {isTripOpen && activeBundle ? <TripDetailPage /> : <TripsPage />}
-      </main>
 
       <JoinTripSheet
         isOpen={isJoinOpen}
@@ -119,15 +128,17 @@ function AppShell() {
       />
 
       <Toaster theme={settings.theme} />
-    </div>
+    </>
   );
 }
 
 export function App() {
   return (
-    <AppProvider>
-      <AppShell />
-    </AppProvider>
+    <MotionConfig reducedMotion="user">
+      <AppProvider>
+        <AppShell />
+      </AppProvider>
+    </MotionConfig>
   );
 }
 

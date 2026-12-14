@@ -62,6 +62,9 @@ describe('fullFlow integration', () => {
     await user.click(screen.getByRole('button', { name: /^Добавить трату$/i }));
 
     expect((await screen.findAllByText('300 ₽')).length).toBeGreaterThanOrEqual(1);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
 
     // 3. Добавление траты на пиво (200.50 ₽, плательщик Пётр, без Сергея)
     await user.click(screen.getByRole('button', { name: /Добавить трату/i }));

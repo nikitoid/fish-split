@@ -26,23 +26,23 @@ export function Header({
   const headingText = title?.trim() || 'Fish&Split';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-30 border-b border-border/80 bg-surface-1/80 backdrop-blur-md pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {showBack && onBack ? (
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               size="icon"
               onClick={onBack}
               aria-label="Назад к списку поездок"
-              className="shrink-0 bg-muted/60"
+              className="shrink-0"
             >
-              <ArrowLeft className="h-5 w-5" aria-hidden="true" />
+              <ArrowLeft className="size-5" aria-hidden="true" />
             </Button>
           ) : (
-            <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-amber-400">
-              <Fish className="h-6 w-6" aria-hidden="true" />
+            <div className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary/80 text-primary-foreground shadow-elevation-2 ring-1 ring-inset ring-white/15">
+              <Fish className="size-6" aria-hidden="true" />
             </div>
           )}
 
@@ -59,12 +59,12 @@ export function Header({
           />
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="icon"
             onClick={onOpenSettings}
             aria-label="Настройки"
           >
-            <Settings className="h-5 w-5" aria-hidden="true" />
+            <Settings className="size-5" aria-hidden="true" />
           </Button>
         </div>
       </div>

@@ -18,4 +18,9 @@ describe('Smoke test: базовое окружение Fish&Split', () => {
     expect(globalThis.indexedDB).toBeDefined();
     expect(typeof globalThis.indexedDB.open).toBe('function');
   });
+
+  it('оборачивает экранный контент в контейнер [vaul-drawer-wrapper] для сдвига фона шторками', () => {
+    const { container } = render(<App />);
+    expect(container.querySelector('[vaul-drawer-wrapper]')).toBeInTheDocument();
+  });
 });
