@@ -126,7 +126,7 @@ describe('TripDetailPage', () => {
     });
   });
 
-  it('показывает общую сумму поездки, дату, код приглашения, копирование ссылки и вкладки', async () => {
+  it('показывает общую сумму поездки, дату, код приглашения, копирование ссылки и анимированные вкладки', async () => {
     await seedTripData();
     const user = userEvent.setup();
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -135,16 +135,31 @@ describe('TripDetailPage', () => {
       configurable: true,
     });
 
-    const { waitUntilReady } = renderTripDetailPage();
+    const { waitUntilReady, container } = renderTripDetailPage();
     await waitUntilReady();
 
+    expect(screen.getByText(/Всего потрачено/i)).toBeInTheDocument();
     expect(screen.getByText('3 200 ₽')).toBeInTheDocument();
     expect(screen.getByText(/15\.07\.2026/)).toBeInTheDocument();
     expect(screen.getByText(/VLG777/)).toBeInTheDocument();
 
-    expect(screen.getByRole('tab', { name: /Траты/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Расчёт/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Участники/i })).toBeInTheDocument();
+    const expensesTab = screen.getByRole('tab', { name: /Траты/i });
+    const settlementTab = screen.getByRole('tab', { name: /Расчёт/i });
+    const participantsTab = screen.getByRole('tab', { name: /Участники/i });
+
+    expect(expensesTab).toBeInTheDocument();
+    expect(settlementTab).toBeInTheDocument();
+    expect(participantsTab).toBeInTheDocument();
+    expect(expensesTab.querySelector('[data-slot="tabs-indicator"]')).toBeInTheDocument();
+
+    await user.click(participantsTab);
+    expect(participantsTab.querySelector('[data-slot="tabs-indicator"]')).toBeInTheDocument();
+    expect(expensesTab.querySelector('[data-slot="tabs-indicator"]')).not.toBeInTheDocument();
+    expect(container.querySelectorAll('[data-slot="tabs-indicator"]')).toHaveLength(1);
+    expect(container.querySelectorAll('ul [data-slot="avatar"]').length).toBeGreaterThanOrEqual(4);
+
+    await user.click(expensesTab);
+    expect(expensesTab.querySelector('[data-slot="tabs-indicator"]')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /Скопировать ссылку/i }));
 
@@ -154,13 +169,15 @@ describe('TripDetailPage', () => {
     expect(writeText.mock.calls[0][0]).toContain('?join=VLG777');
   });
 
-  it('отображает список трат с пометкой деления и позволяет добавить и отредактировать трату', async () => {
+  it('отображает список трат с аватаром плательщика и пометкой деления и позволяет добавить и отредактировать трату', async () => {
     await seedTripData();
     const user = userEvent.setup();
     const { waitUntilReady } = renderTripDetailPage();
     await waitUntilReady();
 
-    expect(screen.getByText('Прикормка и черви')).toBeInTheDocument();
+    const firstExpenseButton = screen.getByRole('button', { name: /Прикормка и черви/i });
+    expect(firstExpenseButton).toBeInTheDocument();
+    expect(firstExpenseButton.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
     expect(screen.getByText('2 000 ₽')).toBeInTheDocument();
     expect(screen.getByText(/Оплатил: Иван/)).toBeInTheDocument();
 

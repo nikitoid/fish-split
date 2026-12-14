@@ -1,11 +1,23 @@
 import { useMemo } from 'react';
 import { Anchor, Beer, Fish, Fuel, Package, Plus, Receipt, Utensils } from 'lucide-react';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { cn, getInitials } from '@/lib/utils';
 import { getCategoryMeta } from '../domain/categories';
 import { formatCents } from '../domain/currency';
 import type { CurrencyCode, Expense, ExpenseCategoryId, Participant } from '../types';
+import { AnimatedList, AnimatedListItem } from './motion/MotionPrimitives';
+
+const CATEGORY_TONE_CLASSES: Record<ExpenseCategoryId, string> = {
+  bait: 'bg-primary/14 text-primary',
+  food: 'bg-accent text-accent-foreground',
+  drinks: 'bg-secondary/22 text-accent-foreground',
+  fuel: 'bg-destructive/12 text-destructive',
+  gear: 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/20',
+  other: 'bg-surface-2 text-muted-foreground',
+};
 
 export interface CategoryIconProps {
   category: ExpenseCategoryId;
@@ -13,7 +25,7 @@ export interface CategoryIconProps {
 }
 
 /** Renders the matching Lucide vector icon for an expense category. */
-export function CategoryIcon({ category, className = 'h-4 w-4' }: CategoryIconProps) {
+export function CategoryIcon({ category, className = 'size-4' }: CategoryIconProps) {
   switch (category) {
     case 'bait':
       return <Fish className={className} aria-hidden="true" />;
@@ -72,9 +84,9 @@ export function ExpenseList({
 
   if (visibleExpenses.length === 0) {
     return (
-      <Card className="border-dashed px-5 py-9 text-center">
-        <div className="mx-auto mb-3 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
-          <Receipt className="h-6 w-6" aria-hidden="true" />
+      <Card className="flex flex-col items-center border-dashed bg-surface-1 px-5 py-9 text-center shadow-elevation-1">
+        <div className="mb-3 inline-flex size-12 items-center justify-center rounded-2xl bg-primary/12 text-primary">
+          <Receipt className="size-6" aria-hidden="true" />
         </div>
         <h3 className="text-base font-bold text-foreground">Трат пока нет</h3>
         <p className="mx-auto mt-1 max-w-xs text-sm text-muted-foreground">
@@ -82,7 +94,7 @@ export function ExpenseList({
         </p>
         {onAddExpenseClick ? (
           <Button type="button" onClick={onAddExpenseClick} className="mt-4 px-5">
-            <Plus className="h-4 w-4" aria-hidden="true" />
+            <Plus data-icon="inline-start" aria-hidden="true" />
             <span>Добавить первую трату</span>
           </Button>
         ) : null}
@@ -91,7 +103,7 @@ export function ExpenseList({
   }
 
   return (
-    <div className="space-y-2.5">
+    <AnimatedList className="gap-2.5">
       {visibleExpenses.map((expense) => {
         const categoryMeta = getCategoryMeta(expense.category);
         const payerName = participantNameById.get(expense.payerId) ?? 'Участник';
@@ -102,40 +114,53 @@ export function ExpenseList({
         });
 
         return (
-          <button
-            key={expense.id}
-            type="button"
-            onClick={() => onSelectExpense(expense)}
-            className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-card p-3.5 text-left text-card-foreground transition-colors duration-150 hover:border-teal-500 hover:bg-teal-50/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:border-teal-500 dark:hover:bg-slate-800/80"
-          >
-            <div className="flex min-w-0 items-start gap-3">
-              <div className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700 dark:bg-teal-950/70 dark:text-teal-300">
-                <CategoryIcon category={expense.category} className="h-5 w-5" />
-              </div>
+          <AnimatedListItem key={expense.id}>
+            <button
+              type="button"
+              onClick={() => onSelectExpense(expense)}
+              className="group flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-1 p-3.5 text-left text-card-foreground shadow-elevation-1 transition-all duration-150 hover:border-primary/40 hover:bg-surface-2/60 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <div className="flex min-w-0 items-start gap-3">
+                <div
+                  className={cn(
+                    'mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-xl',
+                    CATEGORY_TONE_CLASSES[expense.category] ?? CATEGORY_TONE_CLASSES.other,
+                  )}
+                >
+                  <CategoryIcon category={expense.category} className="size-5" />
+                </div>
 
-              <div className="min-w-0 space-y-1">
-                <p className="truncate text-sm font-bold text-foreground group-hover:text-teal-800 dark:group-hover:text-teal-300">
-                  {expense.comment}
-                </p>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span className="truncate">Оплатил: {payerName}</span>
-                  <span aria-hidden="true">•</span>
-                  <span className="whitespace-nowrap">{categoryMeta.label}</span>
-                  {isPartialSplit ? (
-                    <Badge variant="amber" className="whitespace-nowrap px-2 py-0.5">
-                      На {expense.participantIds.length} из {activeParticipants.length}
-                    </Badge>
-                  ) : null}
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="truncate text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                    {expense.comment}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <Avatar className="size-5 shrink-0" aria-hidden="true">
+                        <AvatarFallback className="bg-primary/12 text-[10px] font-bold text-primary">
+                          {getInitials(payerName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <span className="truncate">Оплатил: {payerName}</span>
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span className="whitespace-nowrap">{categoryMeta.label}</span>
+                    {isPartialSplit ? (
+                      <Badge variant="amber" className="whitespace-nowrap px-2 py-0.5">
+                        На {expense.participantIds.length} из {activeParticipants.length}
+                      </Badge>
+                    ) : null}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <span className="shrink-0 text-base font-bold tabular-nums text-foreground">
-              {formattedAmount}
-            </span>
-          </button>
+              <span className="shrink-0 text-base font-extrabold tracking-tight text-foreground tabular-nums">
+                {formattedAmount}
+              </span>
+            </button>
+          </AnimatedListItem>
         );
       })}
-    </div>
+    </AnimatedList>
   );
 }

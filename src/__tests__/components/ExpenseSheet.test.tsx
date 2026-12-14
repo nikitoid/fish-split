@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ExpenseSheet } from '../../components/ExpenseSheet';
@@ -29,7 +29,9 @@ describe('ExpenseSheet', () => {
     const amountInput = screen.getByLabelText(/Сумма/i);
     await user.type(amountInput, '1500,50');
 
-    await user.click(screen.getByRole('button', { name: 'Пётр' }));
+    const petrPayerButton = screen.getByRole('button', { name: 'Пётр' });
+    expect(petrPayerButton.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
+    await user.click(petrPayerButton);
     await user.click(screen.getByRole('button', { name: /Пиво и напитки/i }));
     await user.type(screen.getByLabelText(/Комментарий/i), 'Светлое и лимонад');
 
@@ -70,6 +72,7 @@ describe('ExpenseSheet', () => {
     expect(ivanCheckbox).toBeChecked();
     expect(petrCheckbox).toBeChecked();
     expect(sergeyCheckbox).toBeChecked();
+    expect(ivanCheckbox.closest('label')?.querySelector('[data-slot="avatar"]')).toBeInTheDocument();
 
     await user.click(sergeyCheckbox);
     expect(screen.getByRole('status')).toHaveTextContent('Выбрано: 2 из 3');
@@ -124,7 +127,7 @@ describe('ExpenseSheet', () => {
     });
   });
 
-  it('предзаполняет поля в режиме редактирования, сохраняет изменения и вызывает удаление', async () => {
+  it('предзаполняет поля в режиме редактирования, сохраняет изменения и подтверждает удаление через AlertDialog', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onDelete = vi.fn().mockResolvedValue(undefined);
@@ -183,6 +186,20 @@ describe('ExpenseSheet', () => {
     });
 
     await user.click(screen.getByRole('button', { name: /Удалить трату/i }));
+    const alertDialog = await screen.findByRole('alertdialog');
+    expect(within(alertDialog).getByText(/Удалить трату\?/i)).toBeInTheDocument();
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(within(alertDialog).getByRole('button', { name: /Отмена/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    });
+    expect(onDelete).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: /Удалить трату/i }));
+    const confirmDialog = await screen.findByRole('alertdialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: /^Удалить$/i }));
+
     await waitFor(() => {
       expect(onDelete).toHaveBeenCalledWith('exp-1');
     });
